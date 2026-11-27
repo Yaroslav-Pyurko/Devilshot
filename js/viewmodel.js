@@ -215,6 +215,7 @@ export class ViewModel {
       gun.flashes = this._makeFlashes(gun.group, [p.muzzle]);
       gun.mixer = p.mixer;
       gun.fire = p.fire;
+      gun.reload = p.reload;
     }).catch(err => console.error('Pistol model failed to load', err));
 
     this.sway = new THREE.Vector2();
@@ -261,6 +262,13 @@ export class ViewModel {
     for (const g of Object.values(this.guns)) g.group.visible = g === gun;
     if (gun.mixer) gun.mixer.update(dt);
 
+    // reload: the gun moves into its reload pose (VIEWMODEL.*.reloadPose) and back; the pistol also plays its
+    // own magazine animation, stretched over the reload time
+    if (weapon.justReloaded) {
+      weapon.justReloaded = false;
+      if (gun.reload) { gun.reload.timeScale = gun.reload.getClip().duration / (weapon.stats.reloadTime * 0.8); gun.reload.reset().play(); }
+    }
+
     // recoil spring: a shot injects velocity, the spring pulls back to rest
     if (weapon.justFired) {
       this.kickVel += gun.cfg.recoilImpulse;
@@ -283,8 +291,10 @@ export class ViewModel {
     const land = player.landOffset * 0.3;
     // switching: the gun drops down and tilts away, eased so it starts and stops softly
     const h = weapon.holster, drop = h * h * (3 - 2 * h);
-    this.root.position.set(px + bx - this.sway.x * 0.6, py + by + land + this.sway.y * 0.4 - this.kick * 0.02 - drop * 0.3, pz + this.kick * 0.09);
-    this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7, gun.cfg.yaw + this.sway.x, -this.sway.x * 0.8);
+    const rl = weapon.reloadProgress, dip = rl > 0 ? Math.sin(Math.PI * Math.min(1, rl * 1.15)) : 0;   // up a bit before the end
+    const [rx, ry, rz, ra, rb, rc] = gun.cfg.reloadPose || [0, 0, 0, 0, 0, 0];   // offset and turn at the height of a reload
+    this.root.position.set(px + bx - this.sway.x * 0.6 + dip * rx, py + by + land + this.sway.y * 0.4 - this.kick * 0.02 - drop * 0.3 + dip * ry, pz + this.kick * 0.09 + dip * rz);
+    this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7 + dip * ra, gun.cfg.yaw + this.sway.x + dip * rb, -this.sway.x * 0.8 + dip * rc);
 
     // muzzle flash
     const flashing = weapon.flash > 0;

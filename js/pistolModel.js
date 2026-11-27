@@ -20,7 +20,7 @@ const LOOKS = {
 /**
  * @param {THREE.Texture} envMap  reflections shared with the rest of the viewmodel
  * @param {number} length         pistol length in metres
- * @returns {Promise<{ object: THREE.Object3D, mixer: THREE.AnimationMixer, fire: THREE.AnimationAction, muzzle: THREE.Vector3 }>}
+ * @returns {Promise<{ object: THREE.Object3D, mixer: THREE.AnimationMixer, fire: THREE.AnimationAction, reload: THREE.AnimationAction, muzzle: THREE.Vector3 }>}
  */
 export function loadPistol(envMap, length) {
   return new Promise((resolve, reject) => {
@@ -48,10 +48,13 @@ export function loadPistol(envMap, length) {
       const clip = gltf.animations.find(a => /Fire$/.test(a.name));
       const fire = clip ? mixer.clipAction(clip) : null;
       if (fire) { fire.setLoop(THREE.LoopOnce, 1); fire.clampWhenFinished = false; }
+      const reloadClip = gltf.animations.find(a => /Reload$/.test(a.name));   // magazine drops out and back in
+      const reload = reloadClip ? mixer.clipAction(reloadClip) : null;
+      if (reload) { reload.setLoop(THREE.LoopOnce, 1); reload.clampWhenFinished = false; }
 
       const muzzle = MUZZLE.clone().applyMatrix4(model.matrix);
       muzzle.z -= 0.015;   // flash just past the barrel tip
-      resolve({ object: model, mixer, fire, muzzle });
+      resolve({ object: model, mixer, fire, reload, muzzle });
     }, undefined, reject);
   });
 }

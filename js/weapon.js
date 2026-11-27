@@ -1,5 +1,7 @@
 // Hitscan weapons: pistol (key 1), shotgun (key 2, 9 pellets of buckshot) and railgun (key 3,
-// one heavy shot with a green trail). They share the ammo pool and the hit effects.
+// one heavy shot with a green trail). They share the hit effects and one reserve of ammo
+// (player.ammo). Pistol and shotgun fire from a magazine and reload from that reserve
+// (automatically when it runs dry, or with R); the railgun fires straight from the reserve.
 // Holds the selected weapon, switching (lower the old one, raise the new one), cooldown, raycast,
 // muzzle flash and recoil state for the HUD and the viewmodel.
 import * as THREE from '../lib/three.module.js';
@@ -32,6 +34,27 @@ export class Weapon {
     this.flash = 0;   // seconds the muzzle flash stays visible
     this.recoil = 0;  // 0..1, opens the crosshair
     this.justFired = false; // consumed by the viewmodel to start its recoil animation
+    this.reloadTimer = 0;   // > 0 while reloading the weapon in hand
+    this.justReloaded = false; // consumed by the viewmodel to start its reload animation
+    // rounds in each magazine; every gun starts loaded and keeps its rounds while holstered
+    this.mags = {};
+    for (const [name, w] of Object.entries(WEAPONS)) if (w.magazine) this.mags[name] = w.magazine;
+  }
+
+  get reloading() { return this.reloadTimer > 0; }
+  // 0..1 through the current reload, 0 when not reloading
+  get reloadProgress() { return this.reloading ? 1 - this.reloadTimer / this.stats.reloadTime : 0; }
+  // rounds left in the magazine of the gun in hand (null for guns without one)
+  get loaded() { return this.stats.magazine ? this.mags[this.current] : null; }
+
+  // Start reloading the gun in hand, if it has a magazine that is not full and there is ammo left.
+  reload(player) {
+    const w = this.stats;
+    if (!w.magazine || this.reloading || this.switchTimer > 0) return;
+    if (this.mags[this.current] >= w.magazine || player.ammo <= 0) return;
+    this.reloadTimer = w.reloadTime;
+    this.justReloaded = true;
+    sfx.reloadStart();
   }
 
   get stats() { return WEAPONS[this.current]; }
@@ -46,12 +69,14 @@ export class Weapon {
   select(name) {
     if (!WEAPONS[name] || name === (this.next || this.current)) return;
     if (this.next) { this.next = name; return; }          // already lowering: just change the target
+    this.reloadTimer = 0;                                    // switching away cancels a reload
     // start lowering from wherever the gun is now (it may still be coming up from a previous switch)
     this.switchTimer = WEAPON.switchTime - this.holster * WEAPON.switchTime / 2;
     this.next = name;
   }
 
-  update(dt) {
+  // `active` is false while the game is paused: reloads wait too.
+  update(dt, player, active = true) {
     this.cooldown -= dt;
     this.flash -= dt;
     this.recoil = Math.max(0, this.recoil - dt * 5);
@@ -62,15 +87,29 @@ export class Weapon {
       if (this.next && this.switchTimer <= WEAPON.switchTime / 2) { this.current = this.next; this.next = null; }
       if (this.switchTimer < 0) this.switchTimer = 0;
     }
+    if (!active) return;
+    if (this.reloading) {
+      this.reloadTimer -= dt;
+      if (this.reloadTimer <= 0) {   // done: fill the magazine from the reserve
+        this.reloadTimer = 0;
+        const take = Math.min(this.stats.magazine - this.mags[this.current], player.ammo);
+        this.mags[this.current] += take;
+        player.ammo -= take;
+        sfx.reloadEnd();
+      }
+    } else if (this.loaded === 0 && this.cooldown <= 0 && this.switchTimer <= 0 && player.alive) {
+      this.reload(player);   // magazine ran dry: reload by itself once the last shot is done
+    }
   }
 
   // Targets are objects that implement { hitTarget (Object3D), alive, takeDamage(n) }.
   tryFire(player, targets) {
-    if (this.cooldown > 0 || this.switchTimer > 0 || !player.alive) return;
-    if (player.ammo <= 0) { sfx.empty(); this.cooldown = 0.3; return; }
-
+    if (this.cooldown > 0 || this.switchTimer > 0 || this.reloading || !player.alive) return;
     const w = this.stats;
-    player.ammo--;
+    const rounds = w.magazine ? this.mags[this.current] : player.ammo;
+    if (rounds <= 0) { sfx.empty(); this.cooldown = 0.3; return; }   // nothing left at all
+
+    if (w.magazine) this.mags[this.current]--; else player.ammo--;
     this.cooldown = w.cooldown;
     this.flash = 0.07;
     this.recoil = w.crosshairKick;

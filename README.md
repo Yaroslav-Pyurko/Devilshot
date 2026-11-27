@@ -13,7 +13,7 @@ Everything (Three.js, fonts) is in the repo, so it works offline.
 
 ## Controls
 
-WASD move, mouse look, LMB shoot (hold for auto fire), 1 pistol, 2 shotgun, 3 railgun, Shift run, Space jump, Esc pause.
+WASD move, mouse look, LMB shoot (hold for auto fire), 1 pistol, 2 shotgun, 3 railgun, R reload, Shift run, Space jump, Esc pause.
 
 ## Structure
 
@@ -27,7 +27,7 @@ js/world.js         terrain (dense mesh, analytic normals and raycast), walls, c
 js/antiTiling.js    hides ground texture repetition: stochastic tiling, distance blend, macro variation (shader patch)
 js/sky.js           Quake 3 style sky dome: two layers of fast scrolling procedural clouds (shader)
 js/player.js        movement, gravity, jumping, health
-js/weapon.js        hitscan pistol, shotgun (9 pellets) and railgun: switching, ammo, muzzle flash, recoil
+js/weapon.js        hitscan pistol, shotgun (9 pellets) and railgun: switching, magazines and reloads, muzzle flash, recoil
 js/beams.js         railgun trail: green core and glow that widens and fades
 js/viewmodel.js     first-person guns (chrome double-barrel + pistol): own render pass, switching, recoil, sway, bob, muzzle flash
 js/pistolModel.js   loads the pistol glTF (Quaternius, CC0), materials and its Fire animation

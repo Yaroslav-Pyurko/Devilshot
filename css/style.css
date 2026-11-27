@@ -143,6 +143,8 @@ body { background: var(--stone); color: var(--bone); font-family: var(--body); o
 .stat { display: flex; gap: 8px; align-items: baseline; }
 .stat b { font-size: 26px; color: var(--blood); font-variant-numeric: tabular-nums; line-height: 1; font-weight: 900; }
 .stat b.warn { color: var(--ember); }
+.stat b.reloading { animation: reload-blink 0.5s steps(2, jump-none) infinite; }
+@keyframes reload-blink { 50% { opacity: 0.35; } }
 .stat span { font-size: 11px; font-weight: 500; letter-spacing: 0.1em; color: var(--ash); }
 .stat.ai b { font-size: 15px; font-weight: 700; color: var(--ember); }
 .stat.fps { margin-inline-start: auto; }

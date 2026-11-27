@@ -295,6 +295,8 @@ export const sfx = {
   shot: () => { noise(0.28, 1600, 0.55); tone(140, 40, 0.16, 'square', 0.18); },   // pistol and shotgun (for now)
   railgun: () => railgunBlast(ctx, ctx && ctx.destination, 1.1),
   empty: () => tone(900, 700, 0.04, 'square', 0.05),
+  reloadStart: () => { tone(420, 260, 0.06, 'square', 0.07); noise(0.05, 2500, 0.12); },                 // magazine out / gun broken open
+  reloadEnd: () => { tone(260, 520, 0.05, 'square', 0.08); setTimeout(() => noise(0.04, 3000, 0.16), 70); },  // in, and the click
   fireball: (v = 1) => tone(320, 90, 0.45, 'sawtooth', 0.12 * v),
   explode: (v = 1) => noise(0.35, 500, 0.3 * v),
   enemyPain: () => tone(520, 170, 0.18, 'sawtooth', 0.12),

@@ -29,7 +29,10 @@ export class Hud {
       this.statusTimer = 0.1;
       this.els.hp.textContent = player.hp;
       this.els.hp.classList.toggle('warn', player.hp <= 50 && player.hp > 25);
-      this.els.ammo.textContent = player.ammo;
+      // magazine / reserve for guns that reload, just the reserve for the railgun
+      const loaded = weapon.loaded;
+      this.els.ammo.textContent = loaded === null ? player.ammo : `${weapon.reloading ? '–' : loaded}/${player.ammo}`;
+      this.els.ammo.classList.toggle('reloading', weapon.reloading);
       this.els.kills.textContent = player.kills;
       this.els.ai.textContent = enemy.statusLabel;
     }

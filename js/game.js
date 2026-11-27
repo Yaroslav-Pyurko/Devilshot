@@ -142,11 +142,12 @@ export class Game {
   }
 
   update(dt) {
-    this.weapon.update(dt);
+    this.weapon.update(dt, this.player, this.playing);
     if (!this.playing) { this.player.hurtFlash = Math.max(0, this.player.hurtFlash - dt); return; }
     this.time += dt;
     this.player.update(dt, this.input);
-    for (const [name, w] of Object.entries(WEAPONS)) if (this.input.down(w.key)) this.weapon.select(name);   // 1, 2
+    for (const [name, w] of Object.entries(WEAPONS)) if (this.input.down(w.key)) this.weapon.select(name);   // 1, 2, 3
+    if (this.input.down(WEAPON.reloadKey)) this.weapon.reload(this.player);
     if (this.input.fireHeld) this.weapon.tryFire(this.player, this.enemies);
     for (const e of this.enemies) e.update(dt);
     this.fireballs.update(dt, this.time, this.player);
