@@ -19,11 +19,12 @@ export const HUD = {
 // First-person weapon model (js/viewmodel.js)
 export const VIEWMODEL = {
   fov: 54,                          // separate from the world FOV so the gun keeps its shape
-  position: [0.15, -0.16, -0.38],   // right of centre, below and in front of the eye (metres)
-  yaw: -0.07,                       // slight turn toward the crosshair
   bobAmount: 0.012,
   swayAmount: 0.6,
-  recoilImpulse: 7
+  // per gun: position right of centre, below and in front of the eye (metres), slight turn toward
+  // the crosshair, and how hard a shot kicks it back
+  shotgun: { position: [0.15, -0.16, -0.38], yaw: -0.07, recoilImpulse: 7, flashSize: 1 },
+  pistol:  { position: [0.13, -0.13, -0.32], yaw: -0.05, recoilImpulse: 4, flashSize: 0.5, length: 0.21 }
 };
 
 // Lava pools in low ground (textures from tools/gen_textures.py lava). The pool radius is found
@@ -91,12 +92,18 @@ export const PLAYER = {
   maxPitch: 1.45
 };
 
+// Shared by all weapons (js/weapon.js). Both guns use the same ammo pool for now.
 export const WEAPON = {
-  cooldown: 0.42,
-  damage: 34,
-  spread: 0.012,
+  start: 'shotgun',     // weapon in hand at spawn
+  switchTime: 0.35,     // seconds to lower one gun and raise the other
   range: 220,
   ammoPerKill: 12
+};
+
+// Per weapon: number key, damage per hit, seconds between shots, aim spread, crosshair kick (0..1).
+export const WEAPONS = {
+  pistol:  { key: 'Digit1', damage: 20, cooldown: 0.28, spread: 0.006, crosshairKick: 0.55 },
+  shotgun: { key: 'Digit2', damage: 34, cooldown: 0.42, spread: 0.012, crosshairKick: 1 }
 };
 
 export const ENEMY = {

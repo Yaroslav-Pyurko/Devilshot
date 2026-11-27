@@ -1,10 +1,13 @@
-// First-person weapon: a procedural chrome double-barrel shotgun rendered in its own pass.
+// First-person weapons rendered in their own pass: a procedural chrome double-barrel shotgun and
+// the pistol model (js/pistolModel.js). Only the gun in hand is shown; switching lowers one gun
+// out of view and raises the other.
 //
-// The gun lives in a separate scene with its own camera and is drawn after the world
-// with the depth buffer cleared, so it never clips into walls (standard FPS "viewmodel").
+// The guns live in a separate scene with their own camera and are drawn after the world
+// with the depth buffer cleared, so they never clip into walls (standard FPS "viewmodel").
 import * as THREE from '../lib/three.module.js';
 import { VIEWMODEL } from './config.js';
 import { reduceMotion } from './utils.js';
+import { loadPistol } from './pistolModel.js';
 
 // ---------- materials ----------
 
@@ -195,24 +198,45 @@ export class ViewModel {
     this.flashLight = new THREE.PointLight(0xffb050, 0, 1.6, 2);
     this.scene.add(this.flashLight);
 
-    this.root = new THREE.Group();   // animated: bob, sway, recoil
-    this.gun = buildShotgun(this.materials);
-    this.root.add(this.gun);
+    this.root = new THREE.Group();   // animated: bob, sway, recoil, switching
     this.scene.add(this.root);
+    this.fireTexture = fireTexture;
 
-    this.flashes = this.gun.userData.muzzles.map(p => {
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTexture, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-      s.position.copy(p);
-      s.visible = false;
-      this.gun.add(s);
-      return s;
-    });
+    // one entry per weapon: { group, cfg, flashes, mixer?, fire? }
+    this.guns = {};
+    const shotgun = buildShotgun(this.materials);
+    this.guns.shotgun = this._addGun(shotgun, VIEWMODEL.shotgun, shotgun.userData.muzzles);
+    // the pistol is a glTF model: its slot stays empty until the file has loaded
+    this.guns.pistol = this._addGun(new THREE.Group(), VIEWMODEL.pistol, []);
+    loadPistol(envMap, VIEWMODEL.pistol.length).then(p => {
+      const gun = this.guns.pistol;
+      gun.group.add(p.object);
+      gun.flashes = this._makeFlashes(gun.group, [p.muzzle]);
+      gun.mixer = p.mixer;
+      gun.fire = p.fire;
+    }).catch(err => console.error('Pistol model failed to load', err));
 
     this.sway = new THREE.Vector2();
     this.lastYaw = null;
     this.lastPitch = 0;
     this.kick = 0;        // spring-driven recoil, 0 = rest
     this.kickVel = 0;
+  }
+
+  _addGun(group, cfg, muzzles) {
+    group.visible = false;
+    this.root.add(group);
+    return { group, cfg, flashes: this._makeFlashes(group, muzzles) };
+  }
+
+  _makeFlashes(group, muzzles) {
+    return muzzles.map(p => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.fireTexture, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      s.position.copy(p);
+      s.visible = false;
+      group.add(s);
+      return s;
+    });
   }
 
   resize(aspect) {
@@ -231,8 +255,18 @@ export class ViewModel {
     const settle = 1 - Math.exp(-dt * 9);
     this.sway.multiplyScalar(1 - settle);
 
+    // only the gun in hand is visible
+    const gun = this.guns[weapon.current];
+    for (const g of Object.values(this.guns)) g.group.visible = g === gun;
+    if (gun.mixer) gun.mixer.update(dt);
+
     // recoil spring: a shot injects velocity, the spring pulls back to rest
-    if (weapon.justFired) { this.kickVel += VIEWMODEL.recoilImpulse; weapon.justFired = false; }
+    if (weapon.justFired) {
+      this.kickVel += gun.cfg.recoilImpulse;
+      weapon.justFired = false;
+      // the pistol's own animation: slide back and trigger; sped up to fit between shots
+      if (gun.fire) { gun.fire.timeScale = Math.max(1, gun.fire.getClip().duration / weapon.stats.cooldown); gun.fire.reset().play(); }
+    }
     const k = 160, damp = 16;
     this.kickVel += (-k * this.kick - damp * this.kickVel) * dt;
     this.kick += this.kickVel * dt;
@@ -243,19 +277,21 @@ export class ViewModel {
     const bx = Math.cos(player.bob * 0.5) * bobAmt;
     const by = -Math.abs(Math.sin(player.bob * 0.5)) * bobAmt * 0.7;
 
-    const [px, py, pz] = VIEWMODEL.position;
+    const [px, py, pz] = gun.cfg.position;
     // the gun also dips a little on landing, slightly more than the camera
     const land = player.landOffset * 0.3;
-    this.root.position.set(px + bx - this.sway.x * 0.6, py + by + land + this.sway.y * 0.4 - this.kick * 0.02, pz + this.kick * 0.09);
-    this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35, VIEWMODEL.yaw + this.sway.x, -this.sway.x * 0.8);
+    // switching: the gun drops down and tilts away, eased so it starts and stops softly
+    const h = weapon.holster, drop = h * h * (3 - 2 * h);
+    this.root.position.set(px + bx - this.sway.x * 0.6, py + by + land + this.sway.y * 0.4 - this.kick * 0.02 - drop * 0.3, pz + this.kick * 0.09);
+    this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7, gun.cfg.yaw + this.sway.x, -this.sway.x * 0.8);
 
     // muzzle flash
     const flashing = weapon.flash > 0;
-    for (const f of this.flashes) {
+    for (const f of gun.flashes) {
       f.visible = flashing;
       if (flashing) {
         f.material.rotation = Math.random() * Math.PI * 2;
-        f.scale.setScalar(0.09 + Math.random() * 0.05);
+        f.scale.setScalar((0.09 + Math.random() * 0.05) * gun.cfg.flashSize);
       }
     }
     this.flashLight.intensity = flashing ? 3 : 0;

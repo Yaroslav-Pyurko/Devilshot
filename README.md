@@ -13,7 +13,7 @@ Everything (Three.js, fonts) is in the repo, so it works offline.
 
 ## Controls
 
-WASD move, mouse look, LMB shoot (hold for auto fire), Shift run, Space jump, Esc pause.
+WASD move, mouse look, LMB shoot (hold for auto fire), 1 pistol, 2 shotgun, Shift run, Space jump, Esc pause.
 
 ## Structure
 
@@ -27,8 +27,9 @@ js/world.js         terrain (dense mesh, analytic normals and raycast), walls, c
 js/antiTiling.js    hides ground texture repetition: stochastic tiling, distance blend, macro variation (shader patch)
 js/sky.js           Quake 3 style sky dome: two layers of fast scrolling procedural clouds (shader)
 js/player.js        movement, gravity, jumping, health
-js/weapon.js        hitscan shotgun, ammo, muzzle flash, recoil
-js/viewmodel.js     3D chrome double-barrel model: own render pass, recoil, sway, bob, muzzle flash
+js/weapon.js        hitscan pistol and shotgun: switching, ammo, muzzle flash, recoil
+js/viewmodel.js     first-person guns (chrome double-barrel + pistol): own render pass, switching, recoil, sway, bob, muzzle flash
+js/pistolModel.js   loads the pistol glTF (Quaternius, CC0), materials and its Fire animation
 js/enemy.js         Imp AI state machine (wander, chase, search), attack timing
 js/impModel.js      original low-poly imp: procedural skeleton, walk/throw/melee/pain/death animations
 js/projectiles.js   enemy fireballs
@@ -42,8 +43,10 @@ js/textures.js      texture loading/filtering, particle sprites
 js/audio.js         WebAudio: recorded samples, positional voices, synthesized roar and effects
 js/utils.js         small helpers
 lib/three.module.js Three.js r128 (MIT, see lib/three.LICENSE.txt)
+lib/GLTFLoader.js   Three.js r128 glTF loader (examples/jsm, import path pointed at three.module.js)
 assets/fonts/       Rubik (display) and IBM Plex Sans (+ Hebrew), split by script; OFL licences included
 assets/textures/    512px seamless albedo + normal maps: sand, lava (+ glow map), bricks, concrete (generated)
+assets/models/      pistol.glb: "Animated Pistol" by Quaternius, CC0 (public domain)
 assets/sounds/      recorded samples: jump.mp3 (~2 KB), imp_growl.mp3 (3 s seamless loop, positional: louder as the imp gets closer), fireball_start_launching.mp3, fireball_finish_hits.mp3 (the flight roar between them is synthesized, Quake 3 rocket style, with Doppler); other effects are synthesized in js/audio.js
 tools/gen_textures.py  regenerates assets/textures (Python, numpy + pillow)
 ```
@@ -62,6 +65,7 @@ Tweak colors, noise and brick layout in the script, rerun, refresh the browser.
 ## Where to extend
 
 - Gameplay tuning: `js/config.js`.
+- Weapons: stats and keys in `WEAPONS`, first-person placement in `VIEWMODEL` (`js/config.js`).
 - More enemies: create more `Imp` instances in `Game` and push them to `this.enemies`.
 - Level layout: `WALLS` and `STRUCTURES` (bridges, ramps) in `js/config.js`, terrain shape in `heightAt()` in `js/world.js`.
 - Ground texture repetition: `GROUND_TILING` in `js/config.js` (`applyAntiTiling()` works on any MeshStandardMaterial).

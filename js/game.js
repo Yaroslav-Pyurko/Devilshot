@@ -1,6 +1,6 @@
 // Wires all systems together and runs the main loop.
 import * as THREE from '../lib/three.module.js';
-import { RENDER, PLAYER, WEAPON, ENEMY } from './config.js';
+import { RENDER, PLAYER, WEAPON, WEAPONS, ENEMY } from './config.js';
 import { reduceMotion } from './utils.js';
 import { unlockAudio, LoopSound } from './audio.js';
 import { createTextures } from './textures.js';
@@ -143,6 +143,7 @@ export class Game {
     if (!this.playing) { this.player.hurtFlash = Math.max(0, this.player.hurtFlash - dt); return; }
     this.time += dt;
     this.player.update(dt, this.input);
+    for (const [name, w] of Object.entries(WEAPONS)) if (this.input.down(w.key)) this.weapon.select(name);   // 1, 2
     if (this.input.fireHeld) this.weapon.tryFire(this.player, this.enemies);
     for (const e of this.enemies) e.update(dt);
     this.fireballs.update(dt, this.time, this.player);
