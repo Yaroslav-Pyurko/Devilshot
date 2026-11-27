@@ -24,7 +24,8 @@ export const VIEWMODEL = {
   // per gun: position right of centre, below and in front of the eye (metres), slight turn toward
   // the crosshair, and how hard a shot kicks it back
   shotgun: { position: [0.15, -0.16, -0.38], yaw: -0.07, recoilImpulse: 7, flashSize: 1 },
-  pistol:  { position: [0.13, -0.13, -0.32], yaw: -0.05, recoilImpulse: 4, flashSize: 0.5, length: 0.21 }
+  pistol:  { position: [0.13, -0.13, -0.32], yaw: -0.05, recoilImpulse: 4, flashSize: 0.5, length: 0.21 },
+  railgun: { position: [0.15, -0.16, -0.38], yaw: -0.07, recoilImpulse: 0, flashSize: 1 }   // no model yet: only the beam
 };
 
 // Lava pools in low ground (textures from tools/gen_textures.py lava). The pool radius is found
@@ -92,7 +93,7 @@ export const PLAYER = {
   maxPitch: 1.45
 };
 
-// Shared by all weapons (js/weapon.js). Both guns use the same ammo pool for now.
+// Shared by all weapons (js/weapon.js). All guns use the same ammo pool for now.
 export const WEAPON = {
   start: 'shotgun',     // weapon in hand at spawn
   switchTime: 0.35,     // seconds to lower one gun and raise the other
@@ -101,11 +102,24 @@ export const WEAPON = {
 };
 
 // Per weapon: number key, pellets per shot, damage per pellet, seconds between shots,
-// spread (cone half-angle in degrees: pellets land anywhere inside it), crosshair kick (0..1).
+// spread (cone half-angle in degrees: pellets land anywhere inside it), crosshair kick (0..1),
+// sound (a name in `sfx`, js/audio.js), light (colour of the muzzle light), beam (draw a rail trail).
 // Shotgun: 9 x 15 = 135 point-blank, more than the imp's 100 HP; at range pellets miss, damage drops.
 export const WEAPONS = {
-  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, spread: 0.3, crosshairKick: 0.55 },
-  shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.42, spread: 4, crosshairKick: 1 }
+  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, spread: 0.3, crosshairKick: 0.55, sound: 'shot', light: 0xffc070 },
+  shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.42, spread: 4, crosshairKick: 1, sound: 'shot', light: 0xffc070 },
+  railgun: { key: 'Digit3', pellets: 1, damage: 200, cooldown: 1.5, spread: 0, crosshairKick: 1, sound: 'railgun', light: 0x50ff70, beam: true }
+};
+
+// Railgun trail (js/beams.js)
+export const RAILGUN_BEAM = {
+  color: 0x30ff60,      // outer glow
+  coreColor: 0xd8ffe0,  // hot, almost white centre line
+  coreRadius: 0.01,     // metres (at the far end; the beam is thinner where it leaves the gun)
+  glowRadius: 0.04,
+  glowGrowth: 1.5,      // the glow widens to 2.5x while it fades
+  life: 0.9,            // seconds until the trail is gone
+  start: [0.12, -0.1, -0.35]   // where the beam leaves, relative to the eye: right, down, forward
 };
 
 export const ENEMY = {

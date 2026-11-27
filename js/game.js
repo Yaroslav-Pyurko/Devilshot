@@ -9,6 +9,7 @@ import { Particles } from './particles.js';
 import { Fireballs } from './projectiles.js';
 import { Player } from './player.js';
 import { Weapon } from './weapon.js';
+import { Beams } from './beams.js';
 import { Imp } from './enemy.js';
 import { Hud } from './hud.js';
 import { ViewModel } from './viewmodel.js';
@@ -30,7 +31,8 @@ export class Game {
     this.particles = new Particles(this.scene, textures.dot);
     this.fireballs = new Fireballs(this.scene, textures.fire, this.world, this.particles);
     this.player = new Player(this.world);
-    this.weapon = new Weapon(this.camera, this.world, this.particles);
+    this.beams = new Beams(this.scene);
+    this.weapon = new Weapon(this.camera, this.world, this.particles, this.beams);
     this.enemy = new Imp(this.scene, this.world, this.fireballs, this.player);
     this.enemies = [this.enemy]; // add more imps here later; weapon already takes a list
     this.impGrowl = new LoopSound('impGrowl');
@@ -109,6 +111,7 @@ export class Game {
     this.weapon.reset();
     this.fireballs.clear();
     this.particles.clear();
+    this.beams.clear();
     for (const e of this.enemies) e.reset();
   }
 
@@ -148,6 +151,7 @@ export class Game {
     for (const e of this.enemies) e.update(dt);
     this.fireballs.update(dt, this.time, this.player);
     this.particles.update(dt);
+    this.beams.update(dt);
   }
 
   render(dt) {

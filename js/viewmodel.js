@@ -1,5 +1,5 @@
 // First-person weapons rendered in their own pass: a procedural chrome double-barrel shotgun and
-// the pistol model (js/pistolModel.js). Only the gun in hand is shown; switching lowers one gun
+// the pistol model (js/pistolModel.js); the railgun has no model yet. Only the gun in hand is shown; switching lowers one gun
 // out of view and raises the other.
 //
 // The guns live in a separate scene with their own camera and are drawn after the world
@@ -208,6 +208,7 @@ export class ViewModel {
     this.guns.shotgun = this._addGun(shotgun, VIEWMODEL.shotgun, shotgun.userData.muzzles);
     // the pistol is a glTF model: its slot stays empty until the file has loaded
     this.guns.pistol = this._addGun(new THREE.Group(), VIEWMODEL.pistol, []);
+    this.guns.railgun = this._addGun(new THREE.Group(), VIEWMODEL.railgun, []);   // no model yet: only the beam
     loadPistol(envMap, VIEWMODEL.pistol.length).then(p => {
       const gun = this.guns.pistol;
       gun.group.add(p.object);

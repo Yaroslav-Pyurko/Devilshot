@@ -180,6 +180,91 @@ export class Roar {
   }
 }
 
+// Railgun shot, fully synthesized and layered like a film gunshot:
+//   crack  - a few milliseconds of bright noise: the supersonic snap
+//   blast  - a wide noise burst whose filter closes from bright to dull: the muzzle blast
+//   body   - a band of noise around 230 Hz: the boxy BOOM that laptop speakers can still play
+//   thump  - a falling sub-bass sine you feel more than hear: the punch in the chest
+//   grit   - soft saturation over all of it, like a recording pushed into the red
+//   echo   - a short generated reverb tail: the shot rolling off the arena walls
+// Takes the audio context and output as arguments so it can also be rendered offline.
+const irCache = new WeakMap();
+function arenaEcho(ac) {   // impulse response: 1.4 s of decaying, darkening stereo noise with a slap-back
+  let ir = irCache.get(ac);
+  if (ir) return ir;
+  const len = Math.floor(ac.sampleRate * 1.4);
+  ir = ac.createBuffer(2, len, ac.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = ir.getChannelData(ch); let lp = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / ac.sampleRate;
+      lp += (Math.random() * 2 - 1 - lp) * (0.5 - 0.4 * Math.min(1, t / 0.8));   // later = darker
+      const slap = t > 0.09 && t < 0.13 ? 2.2 : 1;                                // the far wall answers
+      d[i] = lp * Math.exp(-t * 3.2) * slap;
+    }
+  }
+  irCache.set(ac, ir);
+  return ir;
+}
+
+export function railgunBlast(ac = ctx, out = ac && ac.destination, vol = 1) {
+  if (!ac) return;
+  const t = ac.currentTime + 0.005, pitch = 0.94 + Math.random() * 0.12;
+  const { white } = noiseBank(ac);
+  const noiseSrc = () => { const s = ac.createBufferSource(); s.buffer = white; s.playbackRate.value = pitch; return s; };
+  const env = (g, peak, attack, tau, end) => {
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + attack);
+    g.gain.setTargetAtTime(0, t + attack, tau); return end;
+  };
+
+  // shared chain: saturation -> limiter -> out, plus a send to the echo
+  const drive = ac.createWaveShaper();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(2.6 * x) / Math.tanh(2.6); }
+  drive.curve = curve; drive.oversample = '2x';
+  const limiter = ac.createDynamicsCompressor();
+  limiter.threshold.value = -8; limiter.knee.value = 2; limiter.ratio.value = 14;
+  limiter.attack.value = 0.001; limiter.release.value = 0.15;
+  const master = ac.createGain(); master.gain.value = vol;
+  drive.connect(limiter).connect(master).connect(out);
+  const echo = ac.createConvolver(); echo.buffer = arenaEcho(ac);
+  const echoLevel = ac.createGain(); echoLevel.gain.value = 0.22;
+  limiter.connect(echo).connect(echoLevel).connect(out);
+  const stops = [];
+
+  // crack
+  const crack = noiseSrc(), crackHp = ac.createBiquadFilter(), crackG = ac.createGain();
+  crackHp.type = 'highpass'; crackHp.frequency.value = 1500;
+  crack.connect(crackHp).connect(crackG).connect(drive);
+  env(crackG, 1.4, 0.0005, 0.012); stops.push([crack, 0.1]);
+
+  // blast: filter sweeps 5 kHz -> 450 Hz
+  const blast = noiseSrc(), blastLp = ac.createBiquadFilter(), blastG = ac.createGain();
+  blastLp.type = 'lowpass'; blastLp.Q.value = 0.9;
+  blastLp.frequency.setValueAtTime(5000 * pitch, t);
+  blastLp.frequency.exponentialRampToValueAtTime(450, t + 0.3);
+  blast.connect(blastLp).connect(blastG).connect(drive);
+  env(blastG, 1.5, 0.002, 0.075); stops.push([blast, 0.7]);
+
+  // body: the boxy mid-range "BOOM" that small speakers can still play
+  const body = noiseSrc(), bodyBp = ac.createBiquadFilter(), bodyG = ac.createGain();
+  bodyBp.type = 'bandpass'; bodyBp.frequency.value = 230 * pitch; bodyBp.Q.value = 0.8;
+  body.connect(bodyBp).connect(bodyG).connect(drive);
+  env(bodyG, 3.2, 0.003, 0.07); stops.push([body, 0.6]);
+
+  // thump: 120 Hz falling to 38 Hz
+  const thump = ac.createOscillator(), thumpG = ac.createGain();
+  thump.frequency.setValueAtTime(120 * pitch, t);
+  thump.frequency.exponentialRampToValueAtTime(38, t + 0.22);
+  thump.connect(thumpG).connect(drive);
+  env(thumpG, 0.5, 0.004, 0.08); stops.push([thump, 0.6]);
+
+  for (const [s, len] of stops) {
+    s.start(t, s.buffer ? Math.random() * 3 : undefined);
+    s.stop(t + len);
+  }
+}
+
 function noise(dur, freq, vol) {
   if (!ctx) return;
   const len = Math.floor(ctx.sampleRate * dur);
@@ -207,7 +292,8 @@ function tone(f1, f2, dur, type, vol) {
 // v = 0..1 distance attenuation where it matters.
 export const sfx = {
   jump: () => sample('jump', 0.7),
-  shot: () => { noise(0.28, 1600, 0.55); tone(140, 40, 0.16, 'square', 0.18); },
+  shot: () => { noise(0.28, 1600, 0.55); tone(140, 40, 0.16, 'square', 0.18); },   // pistol and shotgun (for now)
+  railgun: () => railgunBlast(ctx, ctx && ctx.destination, 1.1),
   empty: () => tone(900, 700, 0.04, 'square', 0.05),
   fireball: (v = 1) => tone(320, 90, 0.45, 'sawtooth', 0.12 * v),
   explode: (v = 1) => noise(0.35, 500, 0.3 * v),
