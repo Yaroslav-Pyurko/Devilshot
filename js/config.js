@@ -100,10 +100,12 @@ export const WEAPON = {
   ammoPerKill: 12
 };
 
-// Per weapon: number key, damage per hit, seconds between shots, aim spread, crosshair kick (0..1).
+// Per weapon: number key, pellets per shot, damage per pellet, seconds between shots,
+// spread (cone half-angle in degrees: pellets land anywhere inside it), crosshair kick (0..1).
+// Shotgun: 9 x 15 = 135 point-blank, more than the imp's 100 HP; at range pellets miss, damage drops.
 export const WEAPONS = {
-  pistol:  { key: 'Digit1', damage: 20, cooldown: 0.28, spread: 0.006, crosshairKick: 0.55 },
-  shotgun: { key: 'Digit2', damage: 34, cooldown: 0.42, spread: 0.012, crosshairKick: 1 }
+  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, spread: 0.3, crosshairKick: 0.55 },
+  shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.42, spread: 4, crosshairKick: 1 }
 };
 
 export const ENEMY = {

@@ -1,4 +1,5 @@
-// Hitscan weapons: the pistol (key 1) and the shotgun (key 2) share ammo, sounds and hit effects.
+// Hitscan weapons: the pistol (key 1) and the shotgun (key 2, 9 pellets of buckshot) share ammo,
+// sounds and hit effects.
 // Holds the selected weapon, switching (lower the old one, raise the new one), cooldown, raycast,
 // muzzle flash and recoil state for the HUD and the viewmodel.
 import * as THREE from '../lib/three.module.js';
@@ -12,6 +13,8 @@ export class Weapon {
     this.particles = particles;
     this.ray = new THREE.Raycaster();
     this.ray.far = WEAPON.range;
+    this._fwd = new THREE.Vector3(); this._right = new THREE.Vector3(); this._up = new THREE.Vector3();
+    this._dir = new THREE.Vector3(); this._origin = new THREE.Vector3();
     // Light is created once with intensity 0: adding/removing lights forces shader recompiles.
     this.muzzleLight = new THREE.PointLight(0xffc070, 0, 20);
     this.muzzleLight.position.set(0, 0, -1);
@@ -73,20 +76,33 @@ export class Weapon {
     this.muzzleLight.intensity = 3.5;
     sfx.shot();
 
-    const s = w.spread;
-    this.ray.setFromCamera({ x: (Math.random() - 0.5) * s, y: (Math.random() - 0.5) * s }, this.camera);
+    // aim frame of the camera; each pellet flies in a random direction inside the spread cone
+    this.camera.updateMatrixWorld();
+    this.camera.getWorldPosition(this._origin);
+    this.camera.matrixWorld.extractBasis(this._right, this._up, this._fwd);
+    this._fwd.negate();   // the camera looks down its -Z
     const live = targets.filter(t => t.alive);
-    const hits = this.ray.intersectObjects([...this.world.solids, ...live.map(t => t.hitTarget)], true);
-    if (!hits.length) return;
+    const solids = [...this.world.solids, ...live.map(t => t.hitTarget)];
+    const cone = THREE.MathUtils.degToRad(w.spread);
+    const damage = new Map();   // target -> total damage of this shot, applied once at the end
+    const many = w.pellets > 1;
 
-    const hit = hits[0];
-    const target = live.find(t => isPartOf(hit.object, t.hitTarget));
-    if (target) {
-      target.takeDamage(w.damage);
-      this.particles.burst(hit.point, 0xb01010, 7, 3);
-    } else {
-      this.particles.burst(hit.point, 0xa89878, 5, 1.6);
+    for (let i = 0; i < w.pellets; i++) {
+      const r = Math.tan(cone * Math.sqrt(Math.random())), a = Math.random() * Math.PI * 2;   // even over the cone
+      this._dir.copy(this._fwd).addScaledVector(this._right, r * Math.cos(a)).addScaledVector(this._up, r * Math.sin(a)).normalize();
+      this.ray.set(this._origin, this._dir);
+      const hit = this.ray.intersectObjects(solids, true)[0];
+      if (!hit) continue;
+      const target = live.find(t => isPartOf(hit.object, t.hitTarget));
+      if (target) {
+        damage.set(target, (damage.get(target) || 0) + w.damage);
+        this.particles.burst(hit.point, 0xb01010, many ? 3 : 7, 3);
+      } else {
+        this.particles.burst(hit.point, 0xa89878, many ? 2 : 5, 1.6);
+      }
     }
+    // one hit per target per shot: pain, alert and death fire once, however many pellets landed
+    for (const [target, amount] of damage) target.takeDamage(amount);
   }
 }
 
