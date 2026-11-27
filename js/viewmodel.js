@@ -133,10 +133,10 @@ function buildShotgun(m) {
   // hinge pin
   const pin = add(tube(0.009, 0.074, 20), m.steel, 0, -0.028, front + 0.008);
   pin.rotation.y = Math.PI / 2;
-  // top lever and safety
-  const lever = add(roundedBox(0.012, 0.008, 0.05, 0.003, 0.0015), m.chrome, 0.012, 0.03, 0.05);
+  // top lever right behind the breech, safety slide further back on the tang (as on a real side-by-side)
+  const lever = add(roundedBox(0.012, 0.008, 0.05, 0.003, 0.0015), m.chrome, 0.012, 0.03, 0.002);
   lever.rotation.y = -0.35;
-  add(roundedBox(0.01, 0.006, 0.018, 0.0025, 0.001), m.blued, 0, 0.029, 0.03);
+  add(roundedBox(0.01, 0.006, 0.018, 0.0025, 0.001), m.blued, 0, 0.029, 0.05);
 
   // barrels side by side, with a breech step and a muzzle band
   for (const sx of [-BX, BX]) {
