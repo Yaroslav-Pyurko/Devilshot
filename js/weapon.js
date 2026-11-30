@@ -150,10 +150,18 @@ export class Weapon {
   }
 }
 
-// The trail leaves from just below and right of the eye, where the gun would be, and ends at `to`.
+// The trail leaves from the gun's muzzle and ends at `to`. The gun is drawn with its own camera, so
+// the muzzle's spot on screen (from the viewmodel) is turned back into a point in the world, at the
+// same distance from the eye: the beam starts exactly where it is seen to.
 Weapon.prototype._trail = function (to) {
-  const [r, d, f] = RAILGUN_BEAM.start;
-  this._start.copy(this._origin).addScaledVector(this._right, r).addScaledVector(this._up, d).addScaledVector(this._fwd, -f);
+  const m = this.muzzleOnScreen && this.muzzleOnScreen();   // { x, y } in -1..1 and distance (m), or null
+  if (m) {
+    this._start.set(m.x, m.y, 0.5).unproject(this.camera).sub(this._origin).normalize()
+      .multiplyScalar(m.distance).add(this._origin);
+  } else {
+    const [r, d, f] = RAILGUN_BEAM.start;   // fallback: a fixed spot below and right of the eye
+    this._start.copy(this._origin).addScaledVector(this._right, r).addScaledVector(this._up, d).addScaledVector(this._fwd, -f);
+  }
   this.beams.fire(this._start, to);
 };
 

@@ -30,7 +30,8 @@ js/player.js        movement, gravity, jumping, health
 js/weapon.js        hitscan pistol, shotgun (9 pellets) and railgun: switching, magazines and reloads, muzzle flash, recoil
 js/beams.js         railgun trail: green core and glow that widens and fades
 js/viewmodel.js     first-person guns (chrome double-barrel + pistol): own render pass, switching, recoil, sway, bob, muzzle flash
-js/pistolModel.js   loads the pistol glTF (Quaternius, CC0), materials and its Fire animation
+js/pistolModel.js   loads the pistol glTF (Quaternius, CC0), materials and its Fire / Reload animations
+js/railgunModel.js  procedural railgun: two jars and a glowing green flask, coil rings, corrugated hose, bubbles
 js/enemy.js         Imp AI state machine (wander, chase, search), attack timing
 js/impModel.js      original low-poly imp: procedural skeleton, walk/throw/melee/pain/death animations
 js/projectiles.js   enemy fireballs

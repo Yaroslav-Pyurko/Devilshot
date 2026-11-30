@@ -26,7 +26,9 @@ export const VIEWMODEL = {
   // and turn [pitch, yaw, roll] in radians at the middle of a reload
   shotgun: { position: [0.15, -0.16, -0.38], yaw: -0.07, recoilImpulse: 7, flashSize: 1, reloadPose: [-0.03, -0.01, 0.02, -0.15, 0.1, 0.35] },   // barrels drop: broken open
   pistol:  { position: [0.13, -0.13, -0.32], yaw: -0.05, recoilImpulse: 4, flashSize: 0.5, length: 0.21, reloadPose: [-0.03, 0.01, 0.02, 0.15, 0.15, 0.45] },   // tipped onto its side, grip toward you
-  railgun: { position: [0.15, -0.16, -0.38], yaw: -0.07, recoilImpulse: 0, flashSize: 1 }   // no model yet: only the beam
+  // railgun: no yaw / pitch on purpose: the barrel stays parallel to the view, so on screen it points
+  // straight at the crosshair and the beam continues its axis; the side offset shows the flask
+  railgun: { position: [0.21, -0.19, -0.5], yaw: 0, pitch: 0, recoilImpulse: 9, flashSize: 0.8 }   // jar-and-flask model (js/railgunModel.js)
 };
 
 // Lava pools in low ground (textures from tools/gen_textures.py lava). The pool radius is found
@@ -123,7 +125,7 @@ export const RAILGUN_BEAM = {
   glowRadius: 0.04,
   glowGrowth: 1.5,      // the glow widens to 2.5x while it fades
   life: 0.9,            // seconds until the trail is gone
-  start: [0.12, -0.1, -0.35]   // where the beam leaves, relative to the eye: right, down, forward
+  start: [0.14, -0.12, -0.88]  // fallback start (right, down, forward of the eye); normally the beam leaves the model's muzzle
 };
 
 export const ENEMY = {

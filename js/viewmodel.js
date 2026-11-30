@@ -1,5 +1,5 @@
 // First-person weapons rendered in their own pass: a procedural chrome double-barrel shotgun and
-// the pistol model (js/pistolModel.js); the railgun has no model yet. Only the gun in hand is shown; switching lowers one gun
+// the pistol model (js/pistolModel.js) and the jar-and-flask railgun (js/railgunModel.js). Only the gun in hand is shown; switching lowers one gun
 // out of view and raises the other.
 //
 // The guns live in a separate scene with their own camera and are drawn after the world
@@ -8,6 +8,7 @@ import * as THREE from '../lib/three.module.js';
 import { VIEWMODEL } from './config.js';
 import { reduceMotion } from './utils.js';
 import { loadPistol } from './pistolModel.js';
+import { buildRailgun, animateRailgun } from './railgunModel.js';
 
 // ---------- materials ----------
 
@@ -208,7 +209,10 @@ export class ViewModel {
     this.guns.shotgun = this._addGun(shotgun, VIEWMODEL.shotgun, shotgun.userData.muzzles);
     // the pistol is a glTF model: its slot stays empty until the file has loaded
     this.guns.pistol = this._addGun(new THREE.Group(), VIEWMODEL.pistol, []);
-    this.guns.railgun = this._addGun(new THREE.Group(), VIEWMODEL.railgun, []);   // no model yet: only the beam
+    const railgun = buildRailgun(envMap);
+    this.guns.railgun = this._addGun(railgun, VIEWMODEL.railgun, railgun.userData.muzzles);
+    for (const f of this.guns.railgun.flashes) f.material.color.setHex(0x60ff80);   // green muzzle flash
+    this.time = 0;
     loadPistol(envMap, VIEWMODEL.pistol.length).then(p => {
       const gun = this.guns.pistol;
       gun.group.add(p.object);
@@ -259,8 +263,14 @@ export class ViewModel {
 
     // only the gun in hand is visible
     const gun = this.guns[weapon.current];
+    this.active = gun;
     for (const g of Object.values(this.guns)) g.group.visible = g === gun;
     if (gun.mixer) gun.mixer.update(dt);
+    this.time += dt;
+    if (gun === this.guns.railgun) {   // glow dims after a shot and comes back as it recharges
+      const charge = 1 - THREE.MathUtils.clamp(weapon.cooldown / weapon.stats.cooldown, 0, 1);
+      animateRailgun(gun.group, dt, this.time, charge);
+    }
 
     // reload: the gun moves into its reload pose (VIEWMODEL.*.reloadPose) and back; the pistol also plays its
     // own magazine animation, stretched over the reload time
@@ -294,7 +304,7 @@ export class ViewModel {
     const rl = weapon.reloadProgress, dip = rl > 0 ? Math.sin(Math.PI * Math.min(1, rl * 1.15)) : 0;   // up a bit before the end
     const [rx, ry, rz, ra, rb, rc] = gun.cfg.reloadPose || [0, 0, 0, 0, 0, 0];   // offset and turn at the height of a reload
     this.root.position.set(px + bx - this.sway.x * 0.6 + dip * rx, py + by + land + this.sway.y * 0.4 - this.kick * 0.02 - drop * 0.3 + dip * ry, pz + this.kick * 0.09 + dip * rz);
-    this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7 + dip * ra, gun.cfg.yaw + this.sway.x + dip * rb, -this.sway.x * 0.8 + dip * rc);
+    this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7 + dip * ra + (gun.cfg.pitch || 0), gun.cfg.yaw + this.sway.x + dip * rb, -this.sway.x * 0.8 + dip * rc);
 
     // muzzle flash
     const flashing = weapon.flash > 0;
@@ -307,6 +317,17 @@ export class ViewModel {
     }
     this.flashLight.intensity = flashing ? 3 : 0;
     if (flashing) this.flashLight.position.set(this.root.position.x, this.root.position.y + 0.05, this.root.position.z - 0.5);
+  }
+
+  // Where the active gun's muzzle is on screen ({ x, y } in -1..1) and how far from the eye (m).
+  muzzleOnScreen() {
+    const gun = this.active, f = gun && gun.flashes[0];
+    if (!f) return null;
+    this.root.updateMatrixWorld();
+    const p = f.getWorldPosition(new THREE.Vector3());   // the viewmodel camera sits at the origin
+    const distance = p.length();
+    p.project(this.camera);
+    return { x: p.x, y: p.y, distance };
   }
 
   render(renderer) {

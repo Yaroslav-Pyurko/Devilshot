@@ -37,6 +37,7 @@ export class Game {
     this.enemies = [this.enemy]; // add more imps here later; weapon already takes a list
     this.impGrowl = new LoopSound('impGrowl');
     this.viewModel = new ViewModel(this.renderer, textures.fire);
+    this.weapon.muzzleOnScreen = () => this.viewModel.muzzleOnScreen();   // railgun beams leave the drawn muzzle
 
     this.hud = new Hud($('hud'), { hp: $('hp'), ammo: $('ammo'), kills: $('kills'), ai: $('ai'), fps: $('fps'), flash: $('flash') });
     this.overlay = new Overlay({ root: $('overlay'), title: $('ovTitle'), text: $('ovText'), button: $('goBtn'), sens: $('sens'), sensValue: $('sensValue'), lang: $('lang') });
