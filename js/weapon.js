@@ -36,6 +36,8 @@ export class Weapon {
     this.justFired = false; // consumed by the viewmodel to start its recoil animation
     this.reloadTimer = 0;   // > 0 while reloading the weapon in hand
     this.justReloaded = false; // consumed by the viewmodel to start its reload animation
+    this.reloadSpent = 0;      // shells fired since the last reload: the shotgun ejects that many
+    this.lastBarrel = 0;       // which barrel the last shot came from (guns with `barrels`)
     // rounds in each magazine; every gun starts loaded and keeps its rounds while holstered
     this.mags = {};
     for (const [name, w] of Object.entries(WEAPONS)) if (w.magazine) this.mags[name] = w.magazine;
@@ -53,6 +55,7 @@ export class Weapon {
     if (!w.magazine || this.reloading || this.switchTimer > 0) return;
     if (this.mags[this.current] >= w.magazine || player.ammo <= 0) return;
     this.reloadTimer = w.reloadTime;
+    this.reloadSpent = w.magazine - this.mags[this.current];
     this.justReloaded = true;
     sfx.reloadStart();
   }
@@ -110,6 +113,7 @@ export class Weapon {
     const rounds = w.magazine ? this.mags[this.current] : player.ammo;
     if (rounds <= 0) { sfx.empty(); this.cooldown = 0.3; return; }   // nothing left at all
 
+    this.lastBarrel = w.barrels ? (w.magazine - rounds) % w.barrels : 0;   // right barrel first, then left
     if (w.magazine) this.mags[this.current]--; else player.ammo--;
     this.cooldown = w.cooldown;
     this.flash = 0.07;

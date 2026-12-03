@@ -24,7 +24,9 @@ export const VIEWMODEL = {
   // per gun: position right of centre, below and in front of the eye (metres), slight turn toward
   // the crosshair, how hard a shot kicks it back, and the reload pose: offset [x, y, z] in metres
   // and turn [pitch, yaw, roll] in radians at the middle of a reload
-  shotgun: { position: [0.15, -0.16, -0.38], yaw: -0.07, recoilImpulse: 7, flashSize: 1, reloadPose: [-0.03, -0.01, 0.02, -0.15, 0.1, 0.35] },   // barrels drop: broken open
+  // shotgun reload: the whole gun tilts away (reloadPose), the barrels break open on their hinge by
+  // breakAngle (radians, muzzles down) and the spent shells fly out at ejectAt (0..1 of the reload)
+  shotgun: { position: [0.15, -0.16, -0.38], yaw: -0.07, recoilImpulse: 7, flashSize: 1, reloadPose: [-0.05, -0.03, 0.03, -0.4, 0.3, 0.7], breakAngle: 0.6, ejectAt: 0.14 },
   pistol:  { position: [0.13, -0.13, -0.32], yaw: -0.05, recoilImpulse: 4, flashSize: 0.5, length: 0.21, reloadPose: [-0.03, 0.01, 0.02, 0.15, 0.15, 0.45] },   // tipped onto its side, grip toward you
   // railgun: no yaw / pitch on purpose: the barrel stays parallel to the view, so on screen it points
   // straight at the crosshair and the beam continues its axis; the side offset shows the flask
@@ -111,12 +113,14 @@ export const WEAPON = {
 // spread (cone half-angle in degrees: pellets land anywhere inside it), crosshair kick (0..1),
 // sound (a name in `sfx`, js/audio.js), light (colour of the muzzle light), beam (draw a rail trail),
 // magazine (shots before a reload; none = fires straight from the reserve), reloadTime (seconds),
-// noiseRange (metres: a shot is heard this far, and the imp comes to check where it came from).
-// The shotgun's single "round" is the pair of shells: both barrels go off together.
-// Shotgun: 9 x 15 = 135 point-blank, more than the imp's 100 HP; at range pellets miss, damage drops.
+// noiseRange (metres: a shot is heard this far, and the imp comes to check where it came from),
+// semiAuto (one shot per click, holding the button does not repeat), barrels (each shot fires the next
+// barrel; its muzzle flashes alone).
+// Shotgun: one barrel per click, 9 pellets of buckshot each: 9 x 15 = 135 point-blank, more than the
+// imp's 100 HP. The tight cone keeps most pellets on the imp out to ~10 m, so a right-left pair kills there.
 export const WEAPONS = {
   pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, spread: 0.3, crosshairKick: 0.55, sound: 'shot', light: 0xffc070, magazine: 15, reloadTime: 2, noiseRange: 25 },
-  shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.42, spread: 4, crosshairKick: 1, sound: 'shot', light: 0xffc070, magazine: 1, reloadTime: 2.5, noiseRange: 45 },
+  shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.1, spread: 2.5, crosshairKick: 1, sound: 'shot', light: 0xffc070, magazine: 2, reloadTime: 2.5, noiseRange: 45, semiAuto: true, barrels: 2 },
   railgun: { key: 'Digit3', pellets: 1, damage: 200, cooldown: 1.5, spread: 0, crosshairKick: 1, sound: 'railgun', light: 0x50ff70, beam: true, noiseRange: 45 }
 };
 

@@ -70,7 +70,9 @@ function createMaterials(envMap) {
     bore: new THREE.MeshBasicMaterial({ color: 0x050505 }),
     brass: new THREE.MeshStandardMaterial({ color: 0xd8a84a, metalness: 1, roughness: 0.25, envMap }),
     wood: new THREE.MeshPhysicalMaterial({ map: wood, color: 0xffffff, roughness: 0.55, metalness: 0, clearcoat: 0.8, clearcoatRoughness: 0.25, envMap, envMapIntensity: 0.6 }),
-    rubber: new THREE.MeshStandardMaterial({ color: 0x18120f, roughness: 0.9 })
+    rubber: new THREE.MeshStandardMaterial({ color: 0x18120f, roughness: 0.9 }),
+    hull: new THREE.MeshStandardMaterial({ color: 0xa8141a, roughness: 0.45, metalness: 0, envMap, envMapIntensity: 0.4 }),   // red plastic shell
+    hullDark: new THREE.MeshStandardMaterial({ color: 0x6e0c10, roughness: 0.6 })   // folded crimp at the mouth
   };
 }
 
@@ -132,8 +134,14 @@ function buildShotgun(m) {
     }
   }
   // hinge pin
-  const pin = add(tube(0.009, 0.074, 20), m.steel, 0, -0.028, front + 0.008);
+  const HINGE_Y = -0.028, HINGE_Z = front + 0.008;
+  const pin = add(tube(0.009, 0.074, 20), m.steel, 0, HINGE_Y, HINGE_Z);
   pin.rotation.y = Math.PI / 2;
+  // everything in front of the action pivots on the hinge pin: the gun "breaks open" to reload
+  const barrels = new THREE.Group();
+  barrels.position.set(0, HINGE_Y, HINGE_Z);
+  gun.add(barrels);
+  const addB = (geo, mat, x = 0, y = 0, z = 0) => { const mesh = new THREE.Mesh(geo, mat); mesh.position.set(x, y - HINGE_Y, z - HINGE_Z); barrels.add(mesh); return mesh; };
   // top lever right behind the breech, safety slide further back on the tang (as on a real side-by-side)
   const lever = add(roundedBox(0.012, 0.008, 0.05, 0.003, 0.0015), m.chrome, 0.012, 0.03, 0.002);
   lever.rotation.y = -0.35;
@@ -141,20 +149,21 @@ function buildShotgun(m) {
 
   // barrels side by side, with a breech step and a muzzle band
   for (const sx of [-BX, BX]) {
-    add(tube(BARREL_R, BARREL_LEN), m.chrome, sx, BY, front - BARREL_LEN / 2);
-    add(tube(BARREL_R * 1.12, 0.07), m.chrome, sx, BY, front - 0.035);       // thicker chamber end
-    add(tube(BARREL_R * 1.06, 0.018), m.steel, sx, BY, muzzleZ + 0.009);     // muzzle band
-    add(tube(BARREL_R * 0.72, 0.004), m.bore, sx, BY, muzzleZ - 0.0005);     // dark bore
+    addB(tube(BARREL_R, BARREL_LEN), m.chrome, sx, BY, front - BARREL_LEN / 2);
+    addB(tube(BARREL_R * 1.12, 0.07), m.chrome, sx, BY, front - 0.035);       // thicker chamber end
+    addB(tube(BARREL_R * 1.06, 0.018), m.steel, sx, BY, muzzleZ + 0.009);     // muzzle band
+    addB(tube(BARREL_R * 0.72, 0.004), m.bore, sx, BY, muzzleZ - 0.0005);     // dark bore
+    addB(tube(BARREL_R * 0.72, 0.003), m.bore, sx, BY, front - 0.0012);       // open chamber, seen when broken open
   }
   // rib between the barrels on top, and the lower filler rib
-  add(roundedBox(0.012, 0.006, BARREL_LEN, 0.002, 0.001), m.steel, 0, BY + BARREL_R * 0.95, front - BARREL_LEN / 2);
-  add(roundedBox(0.01, 0.012, BARREL_LEN - 0.12, 0.002, 0.001), m.blued, 0, BY - BARREL_R * 0.8, front - (BARREL_LEN - 0.12) / 2 - 0.12);
+  addB(roundedBox(0.012, 0.006, BARREL_LEN, 0.002, 0.001), m.steel, 0, BY + BARREL_R * 0.95, front - BARREL_LEN / 2);
+  addB(roundedBox(0.01, 0.012, BARREL_LEN - 0.12, 0.002, 0.001), m.blued, 0, BY - BARREL_R * 0.8, front - (BARREL_LEN - 0.12) / 2 - 0.12);
   // front bead sight
-  add(new THREE.SphereGeometry(0.0035, 16, 12), m.brass, 0, BY + BARREL_R + 0.006, muzzleZ + 0.012);
+  addB(new THREE.SphereGeometry(0.0035, 16, 12), m.brass, 0, BY + BARREL_R + 0.006, muzzleZ + 0.012);
 
   // wooden fore-end under the barrels, with a steel latch
-  add(roundedBox(0.058, 0.032, 0.21, 0.013), m.wood, 0, BY - 0.025, front - 0.14);
-  add(roundedBox(0.018, 0.006, 0.03, 0.002, 0.001), m.chrome, 0, BY - 0.047, front - 0.04);
+  addB(roundedBox(0.058, 0.032, 0.21, 0.013), m.wood, 0, BY - 0.025, front - 0.14);
+  addB(roundedBox(0.018, 0.006, 0.03, 0.002, 0.001), m.chrome, 0, BY - 0.047, front - 0.04);
 
   // trigger guard and trigger
   const guard = add(new THREE.TorusGeometry(0.022, 0.0035, 10, 24, Math.PI * 1.1), m.chrome, 0, -0.04, 0.035);
@@ -176,9 +185,34 @@ function buildShotgun(m) {
   stock.position.z = 0.005;
   add(roundedBox(0.048, 0.11, 0.014, 0.008, 0.002), m.rubber, 0, -0.066, 0.443); // butt pad
 
-  // muzzle point (in gun space) for the flash
-  gun.userData.muzzles = [new THREE.Vector3(-BX, BY, muzzleZ - 0.02), new THREE.Vector3(BX, BY, muzzleZ - 0.02)];
+  // muzzle points (in gun space) for the flash: right barrel first, it fires first
+  gun.userData.muzzles = [new THREE.Vector3(BX, BY, muzzleZ - 0.02), new THREE.Vector3(-BX, BY, muzzleZ - 0.02)];
+  // breech face of each chamber (in hinge space), same order: where the spent shells leave
+  gun.userData.barrels = barrels;
+  gun.userData.chambers = [new THREE.Vector3(BX, BY - HINGE_Y, front - HINGE_Z), new THREE.Vector3(-BX, BY - HINGE_Y, front - HINGE_Z)];
   return gun;
+}
+
+// ---------- 12 gauge shell ----------
+// Red plastic hull, brass head with a rim and a primer. Base at the origin facing +Z (as it sits in
+// the chamber, toward the shooter), mouth with a folded crimp toward -Z. Sized to the model's bore.
+
+function buildShell(m) {
+  const shell = new THREE.Group();
+  const add = (geo, mat, z) => { const mesh = new THREE.Mesh(geo, mat); mesh.position.z = z; shell.add(mesh); };
+  const R = 0.0122, HEAD = 0.016, HULL = 0.058;
+  add(tube(R * 1.13, 0.0022, 24), m.brass, -0.0011);                     // rim
+  add(tube(R * 1.02, HEAD, 24), m.brass, -HEAD / 2);                      // brass head
+  add(tube(0.0036, 0.0008, 12), m.steel, 0.0003);                         // primer
+  add(tube(R, HULL, 24), m.hull, -0.004 - HULL / 2);                      // hull
+  add(tube(R * 0.55, 0.004, 24, R), m.hullDark, -0.004 - HULL - 0.002);  // crimp, narrowing to the mouth
+  return shell;
+}
+
+// 0 -> 1 -> 0 over t in 0..1: rises until `rise`, holds, falls between `fallStart` and `fallEnd`.
+function holdCurve(t, rise, fallStart, fallEnd) {
+  const ss = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
+  return ss(t / rise) * (1 - ss((t - fallStart) / (fallEnd - fallStart)));
 }
 
 // ---------- viewmodel controller ----------
@@ -227,6 +261,12 @@ export class ViewModel {
     this.lastPitch = 0;
     this.kick = 0;        // spring-driven recoil, 0 = rest
     this.kickVel = 0;
+
+    // spent shotgun shells in flight: { mesh, vel, axis, spin, life }
+    this.shellTemplate = buildShell(this.materials);
+    this.shells = [];
+    this.ejectPending = 0;   // shells to throw out once the barrels are open
+    this._q = new THREE.Quaternion();
   }
 
   _addGun(group, cfg, muzzles) {
@@ -276,6 +316,7 @@ export class ViewModel {
     // own magazine animation, stretched over the reload time
     if (weapon.justReloaded) {
       weapon.justReloaded = false;
+      if (gun.cfg.breakAngle) this.ejectPending = weapon.reloadSpent;
       if (gun.reload) { gun.reload.timeScale = gun.reload.getClip().duration / (weapon.stats.reloadTime * 0.8); gun.reload.reset().play(); }
     }
 
@@ -301,15 +342,25 @@ export class ViewModel {
     const land = player.landOffset * 0.3;
     // switching: the gun drops down and tilts away, eased so it starts and stops softly
     const h = weapon.holster, drop = h * h * (3 - 2 * h);
-    const rl = weapon.reloadProgress, dip = rl > 0 ? Math.sin(Math.PI * Math.min(1, rl * 1.15)) : 0;   // up a bit before the end
+    const rl = weapon.reloadProgress;
+    // break-action: snap into the pose, hold it while loading, come back at the end; others ease in and out
+    const dip = rl <= 0 ? 0 : gun.cfg.breakAngle ? holdCurve(rl, 0.2, 0.75, 0.95) : Math.sin(Math.PI * Math.min(1, rl * 1.15));
     const [rx, ry, rz, ra, rb, rc] = gun.cfg.reloadPose || [0, 0, 0, 0, 0, 0];   // offset and turn at the height of a reload
     this.root.position.set(px + bx - this.sway.x * 0.6 + dip * rx, py + by + land + this.sway.y * 0.4 - this.kick * 0.02 - drop * 0.3 + dip * ry, pz + this.kick * 0.09 + dip * rz);
     this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7 + dip * ra + (gun.cfg.pitch || 0), gun.cfg.yaw + this.sway.x + dip * rb, -this.sway.x * 0.8 + dip * rc);
 
+    // the barrels swing down on the hinge (they close a little before the gun comes back up)
+    const barrels = gun.group.userData.barrels;
+    if (barrels) barrels.rotation.x = rl > 0 ? -gun.cfg.breakAngle * holdCurve(rl, 0.16, 0.78, 0.92) : 0;
+    if (this.ejectPending && (!weapon.reloading || weapon.current !== 'shotgun')) this.ejectPending = 0;   // reload cancelled
+    if (this.ejectPending && rl >= gun.cfg.ejectAt) { this._ejectShells(gun, this.ejectPending); this.ejectPending = 0; }
+    this._updateShells(dt);
+
     // muzzle flash
     const flashing = weapon.flash > 0;
-    for (const f of gun.flashes) {
-      f.visible = flashing;
+    const oneBarrel = weapon.stats.barrels === gun.flashes.length;   // only the barrel that fired flashes
+    for (const [i, f] of gun.flashes.entries()) {
+      f.visible = flashing && (!oneBarrel || i === weapon.lastBarrel);
       if (flashing) {
         f.material.rotation = Math.random() * Math.PI * 2;
         f.scale.setScalar((0.09 + Math.random() * 0.05) * gun.cfg.flashSize);
@@ -317,6 +368,44 @@ export class ViewModel {
     }
     this.flashLight.intensity = flashing ? 3 : 0;
     if (flashing) this.flashLight.position.set(this.root.position.x, this.root.position.y + 0.05, this.root.position.z - 0.5);
+  }
+
+  // The ejectors throw the spent shells out of the open chambers, back over the gun into the
+  // shooter's face. The viewmodel camera sits at the origin looking down -Z, so +Z is toward the eye.
+  _ejectShells(gun, count) {
+    const { barrels, chambers } = gun.group.userData;
+    this.root.updateMatrixWorld(true);
+    barrels.getWorldQuaternion(this._q);
+    for (let i = 0; i < Math.min(count, chambers.length); i++) {
+      const mesh = this.shellTemplate.clone();
+      mesh.position.copy(chambers[i]).applyMatrix4(barrels.matrixWorld);
+      mesh.quaternion.copy(this._q);
+      this.scene.add(mesh);
+      const side = i === 0 ? 1 : -1;   // right barrel's shell drifts right, left one left
+      this.shells.push({
+        mesh,
+        vel: new THREE.Vector3(side * (0.15 + Math.random() * 0.15) - 0.2, 1.5 + Math.random() * 0.35, 1.9 + Math.random() * 0.4),
+        axis: new THREE.Vector3(1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6).normalize(),
+        spin: (14 + Math.random() * 10) * (Math.random() < 0.5 ? -1 : 1),
+        delay: i * 0.03,   // the second ejector kicks a hair later
+        life: 1.2
+      });
+    }
+  }
+
+  _updateShells(dt) {
+    for (let i = this.shells.length - 1; i >= 0; i--) {
+      const s = this.shells[i];
+      if (s.delay > 0) { s.delay -= dt; continue; }
+      s.vel.y -= 9.8 * dt;
+      s.mesh.position.addScaledVector(s.vel, dt);
+      s.mesh.rotateOnAxis(s.axis, s.spin * dt);
+      s.life -= dt;
+      if (s.life <= 0 || s.mesh.position.z > 0.4 || s.mesh.position.y < -1) {
+        this.scene.remove(s.mesh);
+        this.shells.splice(i, 1);
+      }
+    }
   }
 
   // Where the active gun's muzzle is on screen ({ x, y } in -1..1) and how far from the eye (m).

@@ -149,7 +149,8 @@ export class Game {
     this.player.update(dt, this.input);
     for (const [name, w] of Object.entries(WEAPONS)) if (this.input.down(w.key)) this.weapon.select(name);   // 1, 2, 3
     if (this.input.down(WEAPON.reloadKey)) this.weapon.reload(this.player);
-    if (this.input.fireHeld) this.weapon.tryFire(this.player, this.enemies);
+    // holding the button repeats only for automatic guns; semi-auto ones fire on the click itself
+    if (this.input.fireHeld && !this.weapon.stats.semiAuto) this.weapon.tryFire(this.player, this.enemies);
     for (const e of this.enemies) e.update(dt);
     this.fireballs.update(dt, this.time, this.player);
     this.particles.update(dt);
