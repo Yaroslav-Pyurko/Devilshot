@@ -6,7 +6,11 @@ const SAMPLE_FILES = {
   jump: 'assets/sounds/jump.mp3',
   impGrowl: 'assets/sounds/imp_growl.mp3',
   fireballLaunch: 'assets/sounds/fireball_start_launching.mp3',   // leaves the imp's hand (the flight roar is synthesized: Roar)
-  fireballHit: 'assets/sounds/fireball_finish_hits.mp3'           // explodes on impact
+  fireballHit: 'assets/sounds/fireball_finish_hits.mp3',          // explodes on impact
+  // shotgun: the blast with its own tail, and the whole 2.5 s reload (break open, shells out and
+  // falling, two shells in, snap shut); the reload animation in js/viewmodel.js follows it
+  shotgunFire: 'assets/sounds/shotgun_fire.mp3',
+  shotgunReload: 'assets/sounds/shotgun_reload.mp3'
 };
 const samples = {};
 
@@ -30,13 +34,14 @@ function loadSamples() {
   }
 }
 
-function sample(name, vol) {
+// Plays a sample once; `from` / `length` (seconds) play only a part of it.
+function sample(name, vol, from = 0, length) {
   if (!ctx || !samples[name]) return;
   const src = ctx.createBufferSource(); src.buffer = samples[name];
   src.playbackRate.value = 0.95 + Math.random() * 0.1;   // tiny pitch variation so repeats don't sound copy-pasted
   const g = ctx.createGain(); g.gain.value = vol;
   src.connect(g).connect(ctx.destination);
-  src.start();
+  src.start(0, from, length);
 }
 
 // A sample playing on a seamless loop, with volume and stereo position that can change every frame.
@@ -265,6 +270,26 @@ export function railgunBlast(ac = ctx, out = ac && ac.destination, vol = 1) {
   }
 }
 
+// Shotgun blast (shotgun_fire.mp3). The file is mastered hot: its peaks reach ~+3 dBFS, which the
+// browser would clip into a crackle at the output. WebAudio decodes to floats, so nothing is lost
+// yet: a gain brings it back under full scale, a 25 Hz high-pass takes out its slight DC offset
+// and a limiter catches a double (two blasts summed). `delay` offsets the second barrel of a double
+// a hair, so the pair sounds thick instead of just louder.
+const SHOTGUN_FIRE_GAIN = 0.68;
+function shotgunBlast(vol = 1, delay = 0) {
+  if (!ctx || !samples.shotgunFire) { sfx.shot(); return; }   // not loaded yet: the old synth shot
+  const src = ctx.createBufferSource();
+  src.buffer = samples.shotgunFire;
+  src.playbackRate.value = 0.97 + Math.random() * 0.06;   // a touch of variety, not enough to change the gun
+  const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 25;
+  const g = ctx.createGain(); g.gain.value = SHOTGUN_FIRE_GAIN * vol;
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -3; limiter.knee.value = 2; limiter.ratio.value = 20;
+  limiter.attack.value = 0.001; limiter.release.value = 0.1;
+  src.connect(hp).connect(g).connect(limiter).connect(ctx.destination);
+  src.start(ctx.currentTime + delay);
+}
+
 function noise(dur, freq, vol) {
   if (!ctx) return;
   const len = Math.floor(ctx.sampleRate * dur);
@@ -292,7 +317,9 @@ function tone(f1, f2, dur, type, vol) {
 // v = 0..1 distance attenuation where it matters.
 export const sfx = {
   jump: () => sample('jump', 0.7),
-  shot: () => { noise(0.28, 1600, 0.55); tone(140, 40, 0.16, 'square', 0.18); },   // pistol and shotgun (for now)
+  shot: () => { noise(0.28, 1600, 0.55); tone(140, 40, 0.16, 'square', 0.18); },   // pistol
+  shotgun: (barrel = 0) => shotgunBlast(1, barrel * 0.012),   // barrel = index within a double shot
+  shotgunReload: () => new Voice('shotgunReload', 0.65),        // returns the Voice: stop() if the reload is cancelled
   railgun: () => railgunBlast(ctx, ctx && ctx.destination, 1.1),
   empty: () => tone(900, 700, 0.04, 'square', 0.05),
   reloadStart: () => { tone(420, 260, 0.06, 'square', 0.07); noise(0.05, 2500, 0.12); },                 // magazine out / gun broken open

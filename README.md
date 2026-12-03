@@ -49,7 +49,7 @@ lib/GLTFLoader.js   Three.js r128 glTF loader (examples/jsm, import path pointed
 assets/fonts/       Rubik (display) and IBM Plex Sans (+ Hebrew), split by script; OFL licences included
 assets/textures/    512px seamless albedo + normal maps: sand, lava (+ glow map), bricks, concrete (generated)
 assets/models/      pistol.glb: "Animated Pistol" by Quaternius, CC0 (public domain)
-assets/sounds/      recorded samples: jump.mp3 (~2 KB), imp_growl.mp3 (3 s seamless loop, positional: louder as the imp gets closer), fireball_start_launching.mp3, fireball_finish_hits.mp3 (the flight roar between them is synthesized, Quake 3 rocket style, with Doppler); other effects are synthesized in js/audio.js
+assets/sounds/      recorded samples: jump.mp3 (~2 KB), imp_growl.mp3 (3 s seamless loop, positional: louder as the imp gets closer), fireball_start_launching.mp3, fireball_finish_hits.mp3 (the flight roar between them is synthesized, Quake 3 rocket style, with Doppler), shotgun_fire.mp3, shotgun_reload.mp3 (2.5 s: break open, shells out and falling, two shells in, snap shut; the reload animation is timed to it); other effects are synthesized in js/audio.js
 tools/gen_textures.py  regenerates assets/textures (Python, numpy + pillow)
 ```
 

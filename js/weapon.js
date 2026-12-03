@@ -27,6 +27,7 @@ export class Weapon {
   }
 
   reset() {
+    this._stopReloadSound();
     this.current = WEAPON.start;   // name of the weapon in hand, a key of WEAPONS
     this.next = null;              // weapon being switched to
     this.switchTimer = 0;          // counts down through a switch: first half lowers, second half raises
@@ -44,6 +45,10 @@ export class Weapon {
     for (const [name, w] of Object.entries(WEAPONS)) if (w.magazine) this.mags[name] = w.magazine;
   }
 
+  _stopReloadSound() {
+    if (this.reloadVoice) { this.reloadVoice.stop(); this.reloadVoice = null; }
+  }
+
   get reloading() { return this.reloadTimer > 0; }
   // 0..1 through the current reload, 0 when not reloading
   get reloadProgress() { return this.reloading ? 1 - this.reloadTimer / this.stats.reloadTime : 0; }
@@ -58,7 +63,7 @@ export class Weapon {
     this.reloadTimer = w.reloadTime;
     this.reloadSpent = w.magazine - this.mags[this.current];
     this.justReloaded = true;
-    sfx.reloadStart();
+    if (w.reloadSound) this.reloadVoice = sfx[w.reloadSound](); else sfx.reloadStart();
   }
 
   get stats() { return WEAPONS[this.current]; }
@@ -74,6 +79,7 @@ export class Weapon {
     if (!WEAPONS[name] || name === (this.next || this.current)) return;
     if (this.next) { this.next = name; return; }          // already lowering: just change the target
     this.reloadTimer = 0;                                    // switching away cancels a reload
+    this._stopReloadSound();
     // start lowering from wherever the gun is now (it may still be coming up from a previous switch)
     this.switchTimer = WEAPON.switchTime - this.holster * WEAPON.switchTime / 2;
     this.next = name;
@@ -99,7 +105,8 @@ export class Weapon {
         const take = Math.min(this.stats.magazine - this.mags[this.current], player.ammo);
         this.mags[this.current] += take;
         player.ammo -= take;
-        sfx.reloadEnd();
+        this.reloadVoice = null;   // played to its end
+        if (!this.stats.reloadSound) sfx.reloadEnd();
       }
     } else if (this.loaded === 0 && this.cooldown <= 0 && this.switchTimer <= 0 && player.alive) {
       this.reload(player);   // magazine ran dry: reload by itself once the last shot is done
@@ -127,7 +134,7 @@ export class Weapon {
     this.justFired = true;
     this.muzzleLight.color.setHex(w.light);
     this.muzzleLight.intensity = 3.5;
-    for (let i = 0; i < shots; i++) sfx[w.sound]();   // both barrels: twice as loud
+    for (let i = 0; i < shots; i++) sfx[w.sound](i);   // both barrels: two blasts, the second a hair later
 
     // aim frame of the camera; each pellet flies in a random direction inside the spread cone
     this.camera.updateMatrixWorld();

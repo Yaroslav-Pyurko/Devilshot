@@ -344,14 +344,14 @@ export class ViewModel {
     const h = weapon.holster, drop = h * h * (3 - 2 * h);
     const rl = weapon.reloadProgress;
     // break-action: snap into the pose, hold it while loading, come back at the end; others ease in and out
-    const dip = rl <= 0 ? 0 : gun.cfg.breakAngle ? holdCurve(rl, 0.2, 0.75, 0.95) : Math.sin(Math.PI * Math.min(1, rl * 1.15));
+    const dip = rl <= 0 ? 0 : gun.cfg.breakAngle ? holdCurve(rl, ...gun.cfg.poseTiming) : Math.sin(Math.PI * Math.min(1, rl * 1.15));
     const [rx, ry, rz, ra, rb, rc] = gun.cfg.reloadPose || [0, 0, 0, 0, 0, 0];   // offset and turn at the height of a reload
     this.root.position.set(px + bx - this.sway.x * 0.6 + dip * rx, py + by + land + this.sway.y * 0.4 - this.kick * 0.02 - drop * 0.3 + dip * ry, pz + this.kick * 0.09 + dip * rz);
     this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7 + dip * ra + (gun.cfg.pitch || 0), gun.cfg.yaw + this.sway.x + dip * rb, -this.sway.x * 0.8 + dip * rc);
 
     // the barrels swing down on the hinge (they close a little before the gun comes back up)
     const barrels = gun.group.userData.barrels;
-    if (barrels) barrels.rotation.x = rl > 0 ? -gun.cfg.breakAngle * holdCurve(rl, 0.16, 0.78, 0.92) : 0;
+    if (barrels) barrels.rotation.x = rl > 0 ? -gun.cfg.breakAngle * holdCurve(rl, ...gun.cfg.barrelTiming) : 0;
     if (this.ejectPending && (!weapon.reloading || weapon.current !== 'shotgun')) this.ejectPending = 0;   // reload cancelled
     if (this.ejectPending && rl >= gun.cfg.ejectAt) { this._ejectShells(gun, this.ejectPending); this.ejectPending = 0; }
     this._updateShells(dt);
@@ -370,8 +370,9 @@ export class ViewModel {
     if (flashing) this.flashLight.position.set(this.root.position.x, this.root.position.y + 0.05, this.root.position.z - 0.5);
   }
 
-  // The ejectors throw the spent shells out of the open chambers, back over the gun into the
-  // shooter's face. The viewmodel camera sits at the origin looking down -Z, so +Z is toward the eye.
+  // The ejectors throw the spent shells out of the open chambers. Most of them arc up and across
+  // the whole screen to the left; now and then one comes straight back into the shooter's face.
+  // The viewmodel camera sits at the origin looking down -Z, so +Z is toward the eye.
   _ejectShells(gun, count) {
     const { barrels, chambers } = gun.group.userData;
     this.root.updateMatrixWorld(true);
@@ -381,14 +382,18 @@ export class ViewModel {
       mesh.position.copy(chambers[i]).applyMatrix4(barrels.matrixWorld);
       mesh.quaternion.copy(this._q);
       this.scene.add(mesh);
-      const side = i === 0 ? 1 : -1;   // right barrel's shell drifts right, left one left
+      const r = Math.random;
+      const vel = r() < 0.75
+        ? new THREE.Vector3(-1.3 - r() * 0.6, 1.45 + r() * 0.75, 0.1 + r() * 0.3)  // across the screen, up and left (~0.3 s)
+        : new THREE.Vector3(-0.2 - r() * 0.3, 1.5 + r() * 0.35, 1.9 + r() * 0.4);  // into the face
+      if (i === 1) vel.y -= 0.25;   // the left barrel's shell a little lower, so the pair spreads
       this.shells.push({
         mesh,
-        vel: new THREE.Vector3(side * (0.15 + Math.random() * 0.15) - 0.2, 1.5 + Math.random() * 0.35, 1.9 + Math.random() * 0.4),
+        vel,
         axis: new THREE.Vector3(1, (Math.random() - 0.5) * 0.6, (Math.random() - 0.5) * 0.6).normalize(),
         spin: (14 + Math.random() * 10) * (Math.random() < 0.5 ? -1 : 1),
         delay: i * 0.03,   // the second ejector kicks a hair later
-        life: 1.2
+        life: 1.6
       });
     }
   }
@@ -401,7 +406,8 @@ export class ViewModel {
       s.mesh.position.addScaledVector(s.vel, dt);
       s.mesh.rotateOnAxis(s.axis, s.spin * dt);
       s.life -= dt;
-      if (s.life <= 0 || s.mesh.position.z > 0.4 || s.mesh.position.y < -1) {
+      const p = s.mesh.position;
+      if (s.life <= 0 || p.z > 0.4 || p.y < -1 || p.x < -1.5) {   // gone behind us, below or off to the left
         this.scene.remove(s.mesh);
         this.shells.splice(i, 1);
       }
