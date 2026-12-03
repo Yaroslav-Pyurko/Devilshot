@@ -32,9 +32,17 @@ export class Player {
     this.alive = true;
     this.bob = 0;        // walk cycle phase, drives head and weapon bob
     this.hurtFlash = 0;  // seconds of red screen left
+    this.noiseTimer = 0; // jumps and landings stay audible for a moment
   }
 
   eye(out) { return out.set(this.pos.x, this.pos.y + PLAYER.eyeHeight, this.pos.z); }
+
+  // Can the imp hear us? Running footsteps, jumps and landings are loud; walking (Shift) is silent.
+  get loud() {
+    if (!this.alive) return false;
+    if (this.noiseTimer > 0) return true;
+    return this.ground && this.speed > PLAYER.walkSpeed + PLAYER.quietMargin;
+  }
 
   look(dx, dy) {
     const k = PLAYER.mouseSensitivity * settings.sensitivity;
@@ -45,6 +53,7 @@ export class Player {
   // Quake 3 style movement (PM_Friction / PM_Accelerate / PM_AirMove), in metres.
   update(dt, input) {
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
+    this.noiseTimer = Math.max(0, this.noiseTimer - dt);
     this._updateLanding(dt);
     if (!this.alive) return;
 
@@ -55,13 +64,14 @@ export class Player {
     let wx = -sy * f + cy * s, wz = -cy * f - sy * s;
     const wl = Math.hypot(wx, wz);
     if (wl > 0) { wx /= wl; wz /= wl; }
-    const running = input.down('ShiftLeft') || input.down('ShiftRight');
-    const wishSpeed = wl > 0 ? (running ? PLAYER.runSpeed : PLAYER.walkSpeed) : 0;
+    // always run, like Quake 3 (cl_run 1); holding Shift walks
+    const walking = input.down('ShiftLeft') || input.down('ShiftRight');
+    const wishSpeed = wl > 0 ? (walking ? PLAYER.walkSpeed : PLAYER.runSpeed) : 0;
 
     if (this.ground) {
       this._friction(dt);
       this._accelerate(wx, wz, wishSpeed, PLAYER.groundAccel, dt);
-      if (input.down('Space')) { this.vy = PLAYER.jumpSpeed; this.ground = false; sfx.jump(); }
+      if (input.down('Space')) { this.vy = PLAYER.jumpSpeed; this.ground = false; this.noiseTimer = PLAYER.noiseTime; sfx.jump(); }
     } else {
       this._accelerate(wx, wz, wishSpeed, PLAYER.airAccel, dt);
     }
@@ -86,7 +96,7 @@ export class Player {
     const floor = this.world.floorAt(this.pos.x, this.pos.z, this.pos.y, PLAYER.radius);
     if (this.pos.y <= floor || (this.ground && this.pos.y - floor < 0.5 && this.vy <= 0)) {
       this.pos.y = floor; this.vy = 0; this.ground = true;
-      if (!wasGround) this._land(fallSpeed);
+      if (!wasGround) { this._land(fallSpeed); this.noiseTimer = PLAYER.noiseTime; }
     } else this.ground = false;
 
     // lava burns while you stand in it: first step right away, then every damageTick

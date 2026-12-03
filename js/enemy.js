@@ -131,7 +131,9 @@ export class Imp {
     if (this.losTimer > 0) return;
     this.losTimer = ENEMY.losInterval;
     let inView = dist < ENEMY.sightRange;
-    if (this.state === AI_STATE.WANDER && inView && dist > ENEMY.closeSenseRange) {
+    // behind its back it only notices you by ear: running is heard from afar, walking only right next to it
+    const hearRange = this.player.loud ? ENEMY.closeSenseRange : ENEMY.quietSenseRange;
+    if (this.state === AI_STATE.WANDER && inView && dist > hearRange) {
       const fx = this.wanderTarget.x - this.pos.x, fz = this.wanderTarget.y - this.pos.z;
       const fl = Math.hypot(fx, fz) || 1;
       inView = (fx * dx + fz * dz) / (fl * (dist || 1)) > ENEMY.viewConeDot;

@@ -80,8 +80,10 @@ export const PLAYER = {
   radius: 0.4,
   // Quake 3 style movement: velocity with acceleration and friction instead of instant moves.
   // For reference Q3 runs at 320 units/s ~ 8 m/s; human walking pace is ~1.4 m/s.
-  walkSpeed: 8.5,       // default pace (m/s)
-  runSpeed: 15,          // with Shift
+  runSpeed: 15,         // default pace (m/s): always run, as in Quake 3
+  walkSpeed: 8.5,       // while holding Shift: silent, the imp only notices you by sight (ENEMY.closeSenseRange)
+  quietMargin: 0.5,     // still slowing down from a run: footsteps count as quiet below walkSpeed + this
+  noiseTime: 0.5,       // seconds a jump or a landing stays audible
   groundAccel: 10,      // Q3 pm_accelerate: how fast you reach top speed (~0.1 s)
   airAccel: 1,          // Q3 pm_airaccelerate: weak air control, enough for strafe-jumping
   friction: 6,          // Q3 pm_friction: how fast you stop (~0.15 s)
@@ -135,7 +137,8 @@ export const ENEMY = {
   height: 1.9,         // imp height in metres (model is auto-scaled to it)
   eyeHeight: 1.6,      // where it looks from and throws fireballs
   sightRange: 50,
-  closeSenseRange: 10,  // notices you from any direction inside this radius
+  closeSenseRange: 10,  // hears your running steps, jumps and landings from any direction inside this radius
+  quietSenseRange: 2,   // walking (Shift) you can sneak up from behind until this close
   viewConeDot: -0.35,   // ~140° cone while wandering
   losInterval: 0.15,
   attackRange: 30,
