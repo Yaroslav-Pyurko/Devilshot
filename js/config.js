@@ -110,13 +110,14 @@ export const WEAPON = {
 // Per weapon: number key, pellets per shot, damage per pellet, seconds between shots,
 // spread (cone half-angle in degrees: pellets land anywhere inside it), crosshair kick (0..1),
 // sound (a name in `sfx`, js/audio.js), light (colour of the muzzle light), beam (draw a rail trail),
-// magazine (shots before a reload; none = fires straight from the reserve), reloadTime (seconds).
+// magazine (shots before a reload; none = fires straight from the reserve), reloadTime (seconds),
+// noiseRange (metres: a shot is heard this far, and the imp comes to check where it came from).
 // The shotgun's single "round" is the pair of shells: both barrels go off together.
 // Shotgun: 9 x 15 = 135 point-blank, more than the imp's 100 HP; at range pellets miss, damage drops.
 export const WEAPONS = {
-  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, spread: 0.3, crosshairKick: 0.55, sound: 'shot', light: 0xffc070, magazine: 15, reloadTime: 2 },
-  shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.42, spread: 4, crosshairKick: 1, sound: 'shot', light: 0xffc070, magazine: 1, reloadTime: 2.5 },
-  railgun: { key: 'Digit3', pellets: 1, damage: 200, cooldown: 1.5, spread: 0, crosshairKick: 1, sound: 'railgun', light: 0x50ff70, beam: true }
+  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, spread: 0.3, crosshairKick: 0.55, sound: 'shot', light: 0xffc070, magazine: 15, reloadTime: 2, noiseRange: 25 },
+  shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.42, spread: 4, crosshairKick: 1, sound: 'shot', light: 0xffc070, magazine: 1, reloadTime: 2.5, noiseRange: 45 },
+  railgun: { key: 'Digit3', pellets: 1, damage: 200, cooldown: 1.5, spread: 0, crosshairKick: 1, sound: 'railgun', light: 0x50ff70, beam: true, noiseRange: 45 }
 };
 
 // Railgun trail (js/beams.js)

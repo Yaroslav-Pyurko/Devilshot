@@ -102,7 +102,8 @@ export class Weapon {
     }
   }
 
-  // Targets are objects that implement { hitTarget (Object3D), alive, takeDamage(n) }.
+  // Targets are objects that implement { hitTarget (Object3D), alive, takeDamage(n) } and optionally
+  // hearShot(position, range), called for those the shot missed.
   tryFire(player, targets) {
     if (this.cooldown > 0 || this.switchTimer > 0 || this.reloading || !player.alive) return;
     const w = this.stats;
@@ -147,6 +148,8 @@ export class Weapon {
     }
     // one hit per target per shot: pain, alert and death fire once, however many pellets landed
     for (const [target, amount] of damage) target.takeDamage(amount);
+    // the shot is loud: everyone it missed may hear it
+    for (const t of live) if (!damage.has(t) && t.hearShot) t.hearShot(player.pos, w.noiseRange);
   }
 }
 

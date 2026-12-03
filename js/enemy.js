@@ -85,6 +85,15 @@ export class Imp {
     return t('aiWander');
   }
 
+  // A shot we did not see: go to where it came from (chase without sight leads there, then search).
+  hearShot(from, range) {
+    if (!this.alive || this.sees) return;
+    if (Math.hypot(from.x - this.pos.x, from.z - this.pos.z) > range) return;
+    if (this.state !== AI_STATE.CHASE) sfx.enemyAlert();
+    this.state = AI_STATE.CHASE;
+    this.lastSeen.set(from.x, from.z);
+  }
+
   takeDamage(amount) {
     this.hp -= amount;
     this.painTimer = 0.2;
