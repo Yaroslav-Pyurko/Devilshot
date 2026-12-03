@@ -322,7 +322,7 @@ export class ViewModel {
 
     // recoil spring: a shot injects velocity, the spring pulls back to rest
     if (weapon.justFired) {
-      this.kickVel += gun.cfg.recoilImpulse;
+      this.kickVel += gun.cfg.recoilImpulse * (1 + 0.6 * (weapon.lastShots - 1));   // a double kicks harder
       weapon.justFired = false;
       // the pistol's own animation: slide back and trigger; sped up to fit between shots
       if (gun.fire) { gun.fire.timeScale = Math.max(1, gun.fire.getClip().duration / weapon.stats.cooldown); gun.fire.reset().play(); }
@@ -360,7 +360,7 @@ export class ViewModel {
     const flashing = weapon.flash > 0;
     const oneBarrel = weapon.stats.barrels === gun.flashes.length;   // only the barrel that fired flashes
     for (const [i, f] of gun.flashes.entries()) {
-      f.visible = flashing && (!oneBarrel || i === weapon.lastBarrel);
+      f.visible = flashing && (!oneBarrel || weapon.lastBarrel < 0 || i === weapon.lastBarrel);
       if (flashing) {
         f.material.rotation = Math.random() * Math.PI * 2;
         f.scale.setScalar((0.09 + Math.random() * 0.05) * gun.cfg.flashSize);

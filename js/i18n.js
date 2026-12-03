@@ -14,8 +14,8 @@ export const LANGUAGES = [
 const STRINGS = {
   en: {
     intro: 'Test spike: hilly terrain, walls, a pistol, a shotgun, a railgun and one imp with simple AI. It wanders, spots you, chases you, throws fireballs and searches the place it last saw you.',
-    keyMouse: 'Mouse', keyLmb: 'LMB', keyShift: 'Shift', keySpace: 'Space', keyEsc: 'Esc',
-    move: 'move', look: 'look', shoot: 'shoot (hold for auto fire)', weapons: 'pistol / shotgun / railgun', reload: 'reload', walk: 'walk', jump: 'jump', pause: 'pause',
+    keyMouse: 'Mouse', keyLmb: 'LMB', keyRmb: 'RMB', keyShift: 'Shift', keySpace: 'Space', keyEsc: 'Esc',
+    move: 'move', look: 'look', shoot: 'shoot (hold for auto fire)', shootBoth: 'shotgun: both barrels at once', weapons: 'pistol / shotgun / railgun', reload: 'reload', walk: 'walk', jump: 'jump', pause: 'pause',
     sensitivity: 'Mouse sensitivity', language: 'Language',
     note: 'Needs a keyboard and mouse. Not playable on phones.',
     titlePause: 'PAUSED', titleDead: 'YOU DIED',
@@ -27,8 +27,8 @@ const STRINGS = {
   },
   uk: {
     intro: 'Тестовий прототип: пагорби, стіни, пістолет, дробовик, рейлган і один біс із простим ШІ. Він блукає, помічає тебе, переслідує, кидає вогняні кулі й шукає там, де бачив тебе востаннє.',
-    keyMouse: 'Миша', keyLmb: 'ЛКМ', keyShift: 'Shift', keySpace: 'Пробіл', keyEsc: 'Esc',
-    move: 'рух', look: 'огляд', shoot: 'постріл (затисни для автовогню)', weapons: 'пістолет / дробовик / рейлган', reload: 'перезарядка', walk: 'ходьба', jump: 'стрибок', pause: 'пауза',
+    keyMouse: 'Миша', keyLmb: 'ЛКМ', keyRmb: 'ПКМ', keyShift: 'Shift', keySpace: 'Пробіл', keyEsc: 'Esc',
+    move: 'рух', look: 'огляд', shoot: 'постріл (затисни для автовогню)', shootBoth: 'дробовик: дуплет з обох стволів', weapons: 'пістолет / дробовик / рейлган', reload: 'перезарядка', walk: 'ходьба', jump: 'стрибок', pause: 'пауза',
     sensitivity: 'Чутливість миші', language: 'Мова',
     note: 'Потрібні клавіатура й миша. На телефоні не грається.',
     titlePause: 'ПАУЗА', titleDead: 'ТИ ЗАГИНУВ',
@@ -40,8 +40,8 @@ const STRINGS = {
   },
   pl: {
     intro: 'Prototyp testowy: pagórkowaty teren, mury, pistolet, strzelba, railgun i jeden diablik z prostą SI. Krąży, zauważa cię, ściga, rzuca kulami ognia i przeszukuje miejsce, w którym widział cię ostatnio.',
-    keyMouse: 'Mysz', keyLmb: 'LPM', keyShift: 'Shift', keySpace: 'Spacja', keyEsc: 'Esc',
-    move: 'ruch', look: 'rozglądanie się', shoot: 'strzał (przytrzymaj, by strzelać seriami)', weapons: 'pistolet / strzelba / railgun', reload: 'przeładowanie', walk: 'chód', jump: 'skok', pause: 'pauza',
+    keyMouse: 'Mysz', keyLmb: 'LPM', keyRmb: 'PPM', keyShift: 'Shift', keySpace: 'Spacja', keyEsc: 'Esc',
+    move: 'ruch', look: 'rozglądanie się', shoot: 'strzał (przytrzymaj, by strzelać seriami)', shootBoth: 'strzelba: dublet z obu luf', weapons: 'pistolet / strzelba / railgun', reload: 'przeładowanie', walk: 'chód', jump: 'skok', pause: 'pauza',
     sensitivity: 'Czułość myszy', language: 'Język',
     note: 'Wymaga klawiatury i myszy. Nie działa na telefonach.',
     titlePause: 'PAUZA', titleDead: 'ZGINĄŁEŚ',
@@ -53,8 +53,8 @@ const STRINGS = {
   },
   he: {
     intro: 'אב־טיפוס לבדיקה: שטח גבעי, קירות, אקדח, רובה ציד, רובה רייל ושד אחד עם בינה מלאכותית פשוטה. הוא משוטט, מבחין בך, רודף אחריך, משליך כדורי אש ומחפש במקום שבו ראה אותך לאחרונה.',
-    keyMouse: 'עכבר', keyLmb: 'לחצן שמאלי', keyShift: 'Shift', keySpace: 'רווח', keyEsc: 'Esc',
-    move: 'תנועה', look: 'הסתכלות', shoot: 'ירי (החזק לירי רציף)', weapons: 'אקדח / רובה ציד / רובה רייל', reload: 'טעינה מחדש', walk: 'הליכה', jump: 'קפיצה', pause: 'השהיה',
+    keyMouse: 'עכבר', keyLmb: 'לחצן שמאלי', keyRmb: 'לחצן ימני', keyShift: 'Shift', keySpace: 'רווח', keyEsc: 'Esc',
+    move: 'תנועה', look: 'הסתכלות', shoot: 'ירי (החזק לירי רציף)', shootBoth: 'רובה ציד: ירי משני הקנים יחד', weapons: 'אקדח / רובה ציד / רובה רייל', reload: 'טעינה מחדש', walk: 'הליכה', jump: 'קפיצה', pause: 'השהיה',
     sensitivity: 'רגישות העכבר', language: 'שפה',
     note: 'נדרשים מקלדת ועכבר. לא ניתן לשחק בטלפון.',
     titlePause: 'מושהה', titleDead: 'מתת',

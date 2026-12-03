@@ -37,7 +37,8 @@ export class Weapon {
     this.reloadTimer = 0;   // > 0 while reloading the weapon in hand
     this.justReloaded = false; // consumed by the viewmodel to start its reload animation
     this.reloadSpent = 0;      // shells fired since the last reload: the shotgun ejects that many
-    this.lastBarrel = 0;       // which barrel the last shot came from (guns with `barrels`)
+    this.lastBarrel = 0;       // which barrel the last shot came from (guns with `barrels`), -1 = all
+    this.lastShots = 1;        // barrels fired by the last shot: a double kicks harder
     // rounds in each magazine; every gun starts loaded and keeps its rounds while holstered
     this.mags = {};
     for (const [name, w] of Object.entries(WEAPONS)) if (w.magazine) this.mags[name] = w.magazine;
@@ -107,21 +108,26 @@ export class Weapon {
 
   // Targets are objects that implement { hitTarget (Object3D), alive, takeDamage(n) } and optionally
   // hearShot(position, range), called for those the shot missed.
-  tryFire(player, targets) {
+  // `allBarrels` (right mouse button): a gun with `barrels` fires every loaded barrel at once.
+  tryFire(player, targets, allBarrels = false) {
     if (this.cooldown > 0 || this.switchTimer > 0 || this.reloading || !player.alive) return;
     const w = this.stats;
+    if (allBarrels && !w.barrels) return;   // other guns have no alternate fire
     const rounds = w.magazine ? this.mags[this.current] : player.ammo;
     if (rounds <= 0) { sfx.empty(); this.cooldown = 0.3; return; }   // nothing left at all
 
-    this.lastBarrel = w.barrels ? (w.magazine - rounds) % w.barrels : 0;   // right barrel first, then left
-    if (w.magazine) this.mags[this.current]--; else player.ammo--;
+    const shots = allBarrels ? Math.min(rounds, w.barrels) : 1;   // a double shot with one barrel left fires just that one
+    this.lastShots = shots;
+    // which barrel fired (right first, then left); -1 = all of them
+    this.lastBarrel = shots > 1 ? -1 : w.barrels ? (w.magazine - rounds) % w.barrels : 0;
+    if (w.magazine) this.mags[this.current] -= shots; else player.ammo--;
     this.cooldown = w.cooldown;
     this.flash = 0.07;
     this.recoil = w.crosshairKick;
     this.justFired = true;
     this.muzzleLight.color.setHex(w.light);
     this.muzzleLight.intensity = 3.5;
-    sfx[w.sound]();
+    for (let i = 0; i < shots; i++) sfx[w.sound]();   // both barrels: twice as loud
 
     // aim frame of the camera; each pellet flies in a random direction inside the spread cone
     this.camera.updateMatrixWorld();
@@ -134,7 +140,7 @@ export class Weapon {
     const damage = new Map();   // target -> total damage of this shot, applied once at the end
     const many = w.pellets > 1;
 
-    for (let i = 0; i < w.pellets; i++) {
+    for (let i = 0; i < w.pellets * shots; i++) {
       const r = Math.tan(cone * Math.sqrt(Math.random())), a = Math.random() * Math.PI * 2;   // even over the cone
       this._dir.copy(this._fwd).addScaledVector(this._right, r * Math.cos(a)).addScaledVector(this._up, r * Math.sin(a)).normalize();
       this.ray.set(this._origin, this._dir);

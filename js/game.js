@@ -85,6 +85,7 @@ export class Game {
     input.onPauseRequested = () => this._pause('pause');
     input.onLook = (dx, dy) => player.look(dx, dy);
     input.onFirePressed = () => this.weapon.tryFire(player, this.enemies);
+    input.onAltFirePressed = () => this.weapon.tryFire(player, this.enemies, true);   // shotgun: both barrels
 
     player.onDeath = () => {
       this._pause('dead');
