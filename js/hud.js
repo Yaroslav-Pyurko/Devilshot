@@ -1,6 +1,14 @@
-// HUD: crosshair on a native-resolution canvas, plus the DOM status bar.
+// HUD: crosshair and floating damage numbers on a native-resolution canvas, plus the DOM status bar.
 // The weapon itself is a 3D model (js/viewmodel.js).
+import * as THREE from '../lib/three.module.js';
 import { HUD } from './config.js';
+import { settings } from './settings.js';
+
+// Damage numbers (PUBG training-range style): one per hit, anchored in the world over the enemy's
+// head, rising and fading. A killing hit is bigger and red. Toggled by settings.showDamage.
+const DAMAGE_LIFE = 0.9;     // seconds on screen
+const DAMAGE_RISE = 0.7;     // metres it floats up over its life
+const _p = new THREE.Vector3();
 
 export class Hud {
   constructor(canvas, els) {
@@ -10,6 +18,7 @@ export class Hud {
     this.statusTimer = 0;
     this.fpsTime = 0;
     this.fpsFrames = 0;
+    this.damage = [];   // { x, y, z, amount, killed, age }
     this.resize();
   }
 
@@ -20,8 +29,15 @@ export class Hud {
     this._drawCrosshair(0);
   }
 
-  update(dt, player, weapon, enemy) {
+  addDamage(x, y, z, amount, killed) {
+    if (!settings.showDamage) return;
+    // a little sideways scatter so quick hits don't stack exactly on top of each other
+    this.damage.push({ x: x + (Math.random() - 0.5) * 0.5, y, z: z + (Math.random() - 0.5) * 0.5, amount: Math.round(amount), killed, age: 0 });
+  }
+
+  update(dt, player, weapon, enemy, camera) {
     this._drawCrosshair(weapon.recoil);
+    if (camera) this._drawDamage(dt, camera);
     this.els.flash.style.opacity = (player.hurtFlash * 0.9).toFixed(2);
 
     this.statusTimer -= dt;
@@ -42,6 +58,30 @@ export class Hud {
       this.els.fps.textContent = Math.round(this.fpsFrames / this.fpsTime);
       this.fpsTime = 0; this.fpsFrames = 0;
     }
+  }
+
+  _drawDamage(dt, camera) {
+    if (!settings.showDamage) { this.damage.length = 0; return; }
+    const g = this.ctx, d = this.dpr, w = this.canvas.width, h = this.canvas.height;
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+    for (let i = this.damage.length - 1; i >= 0; i--) {
+      const n = this.damage[i];
+      n.age += dt;
+      if (n.age >= DAMAGE_LIFE) { this.damage.splice(i, 1); continue; }
+      const k = n.age / DAMAGE_LIFE;
+      _p.set(n.x, n.y + DAMAGE_RISE * (1 - (1 - k) * (1 - k)), n.z).project(camera);   // eases out as it rises
+      if (_p.z > 1) continue;   // behind the camera
+      const sx = (_p.x + 1) / 2 * w, sy = (1 - _p.y) / 2 * h;
+      const pop = 1 + 0.5 * Math.max(0, 1 - n.age / 0.08);   // starts big, snaps to size
+      const size = (n.killed ? 30 : 22) * pop * d;
+      g.globalAlpha = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4;
+      g.font = `700 ${size.toFixed(1)}px Rubik, sans-serif`;
+      g.strokeStyle = 'rgba(0,0,0,0.75)'; g.lineWidth = 4 * d;
+      g.strokeText(n.amount, sx, sy);
+      g.fillStyle = n.killed ? '#ff4a2a' : '#ffffff';
+      g.fillText(n.amount, sx, sy);
+    }
+    g.globalAlpha = 1;
   }
 
   // Four short lines with a centre gap that opens up briefly after each shot, plus a centre dot.

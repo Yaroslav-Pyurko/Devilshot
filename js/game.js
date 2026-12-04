@@ -40,7 +40,7 @@ export class Game {
     this.weapon.muzzleOnScreen = () => this.viewModel.muzzleOnScreen();   // railgun beams leave the drawn muzzle
 
     this.hud = new Hud($('hud'), { hp: $('hp'), ammo: $('ammo'), kills: $('kills'), ai: $('ai'), fps: $('fps'), flash: $('flash') });
-    this.overlay = new Overlay({ root: $('overlay'), title: $('ovTitle'), text: $('ovText'), button: $('goBtn'), sens: $('sens'), sensValue: $('sensValue'), lang: $('lang') });
+    this.overlay = new Overlay({ root: $('overlay'), title: $('ovTitle'), text: $('ovText'), button: $('goBtn'), sens: $('sens'), sensValue: $('sensValue'), lang: $('lang'), showDamage: $('showDamage') });
     this.input = new Input(this.renderer.domElement);
 
     this._wireEvents();
@@ -91,6 +91,9 @@ export class Game {
       this._pause('dead');
       input.exitLock();
     };
+    for (const e of this.enemies) {   // damage numbers pop up over the imp's head
+      e.onDamaged = (amount, killed) => this.hud.addDamage(e.pos.x, e.pos.y + ENEMY.height + 0.25, e.pos.z, amount, killed);
+    }
     this.enemy.onKilled = () => {
       player.kills++;
       player.ammo += WEAPON.ammoPerKill;
@@ -170,7 +173,7 @@ export class Game {
     this.renderer.render(this.scene, this.camera);
     this.viewModel.update(dt, p, this.weapon);
     this.viewModel.render(this.renderer);
-    this.hud.update(dt, p, this.weapon, this.enemy);
+    this.hud.update(dt, p, this.weapon, this.enemy, this.camera);
     this._updateEnemyAudio();
   }
 

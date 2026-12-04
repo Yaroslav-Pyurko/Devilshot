@@ -10,7 +10,7 @@ const SCREENS = {
 
 export class Overlay {
   constructor(els) {
-    this.els = els; // { root, title, text, button, sens, sensValue, lang }
+    this.els = els; // { root, title, text, button, sens, sensValue, lang, showDamage }
     this.kind = 'start';
     this.kills = 0;
     this.onActivate = () => {};
@@ -22,6 +22,7 @@ export class Overlay {
     });
     this._initSensitivity(els.sens, els.sensValue);
     this._initLanguage(els.lang);
+    this._initShowDamage(els.showDamage);
     onLanguageChange(() => this._render());
     this._render();
   }
@@ -52,6 +53,11 @@ export class Overlay {
     }
     select.value = getLanguage();
     select.addEventListener('change', () => setLanguage(select.value));
+  }
+
+  _initShowDamage(box) {
+    box.checked = settings.showDamage;
+    box.addEventListener('change', () => { settings.showDamage = box.checked; saveSettings(); });
   }
 
   _initSensitivity(input, output) {

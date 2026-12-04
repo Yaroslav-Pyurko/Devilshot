@@ -36,7 +36,7 @@ js/enemy.js         Imp AI state machine (wander, chase, search), attack timing
 js/impModel.js      original low-poly imp: procedural skeleton, walk/throw/melee/pain/death animations
 js/projectiles.js   enemy fireballs
 js/particles.js     hit puffs, blood, explosion sparks
-js/hud.js           crosshair canvas, status bar
+js/hud.js           crosshair canvas, floating damage numbers (menu option), status bar
 js/input.js         keyboard, mouse, pointer lock
 js/overlay.js       start / pause / death screen, mouse sensitivity slider
 js/settings.js      player settings saved in the browser (localStorage)

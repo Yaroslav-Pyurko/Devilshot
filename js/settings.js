@@ -2,7 +2,8 @@
 const STORAGE_KEY = 'devilshot.settings';
 
 const DEFAULTS = {
-  sensitivity: 1 // multiplier on PLAYER.mouseSensitivity
+  sensitivity: 1,   // multiplier on PLAYER.mouseSensitivity
+  showDamage: true  // floating damage numbers over enemies (js/hud.js), for tuning weapons
 };
 
 function load() {

@@ -23,6 +23,7 @@ export class Imp {
     this.fireballs = fireballs;
     this.player = player;
     this.onKilled = () => {};
+    this.onDamaged = (amount, killed) => {};   // every hit, before death is handled
 
     this.pos = new THREE.Vector3();
     this.lastSeen = new THREE.Vector2();
@@ -96,6 +97,7 @@ export class Imp {
 
   takeDamage(amount) {
     this.hp -= amount;
+    this.onDamaged(amount, this.hp <= 0);
     this.painTimer = 0.2;
     if (this.state !== AI_STATE.CHASE) sfx.enemyAlert();
     this.state = AI_STATE.CHASE;
