@@ -95,6 +95,7 @@ export const PLAYER = {
   friction: 6,          // Q3 pm_friction: how fast you stop (~0.15 s)
   stopSpeed: 2.5,       // below this speed friction acts as if at this speed, so you stop cleanly
   jumpSpeed: 6.8,       // Q3 270 u/s
+  jumpLockTime: 0.4,    // seconds after takeoff when touching the ground does not count as landing
   gravity: 20,          // Q3 800 u/s^2
   headBob: 0.012,       // camera bob height in metres; 0 disables it (comfort)
   landDip: true,        // short camera dip on hard landings

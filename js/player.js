@@ -33,6 +33,8 @@ export class Player {
     this.bob = 0;        // walk cycle phase, drives head and weapon bob
     this.hurtFlash = 0;  // seconds of red screen left
     this.noiseTimer = 0; // jumps and landings stay audible for a moment
+    this.jumpHeld = true;  // Space must be released before the next jump (Q3 PMF_JUMP_HELD)
+    this.jumpTimer = 0;    // counts down after takeoff; while > 0 we cannot land
   }
 
   eye(out) { return out.set(this.pos.x, this.pos.y + PLAYER.eyeHeight, this.pos.z); }
@@ -54,6 +56,7 @@ export class Player {
   update(dt, input) {
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.noiseTimer = Math.max(0, this.noiseTimer - dt);
+    this.jumpTimer = Math.max(0, this.jumpTimer - dt);
     this._updateLanding(dt);
     if (!this.alive) return;
 
@@ -68,10 +71,18 @@ export class Player {
     const walking = input.down('ShiftLeft') || input.down('ShiftRight');
     const wishSpeed = wl > 0 ? (walking ? PLAYER.walkSpeed : PLAYER.runSpeed) : 0;
 
+    const space = input.down('Space');
+    const jumpPressed = space && !this.jumpHeld;
+    if (!space) this.jumpHeld = false;
+
     if (this.ground) {
       this._friction(dt);
       this._accelerate(wx, wz, wishSpeed, PLAYER.groundAccel, dt);
-      if (input.down('Space')) { this.vy = PLAYER.jumpSpeed; this.ground = false; this.noiseTimer = PLAYER.noiseTime; sfx.jump(); }
+      // one jump per press: holding Space does not bunny-hop up a slope
+      if (jumpPressed) {
+        this.vy = PLAYER.jumpSpeed; this.ground = false; this.jumpHeld = true;
+        this.jumpTimer = PLAYER.jumpLockTime; this.noiseTimer = PLAYER.noiseTime; sfx.jump();
+      }
     } else {
       this._accelerate(wx, wz, wishSpeed, PLAYER.airAccel, dt);
     }
@@ -94,7 +105,12 @@ export class Player {
     this.pos.y += this.vy * dt;
     if (this.vy > 0 && this.pos.y + BODY_HEIGHT > ceiling) { this.pos.y = ceiling - BODY_HEIGHT; this.vy = 0; }
     const floor = this.world.floorAt(this.pos.x, this.pos.z, this.pos.y, PLAYER.radius);
-    if (this.pos.y <= floor || (this.ground && this.pos.y - floor < 0.5 && this.vy <= 0)) {
+    // Still rising or just took off: a slope under us pushes us up but does not count as landing,
+    // otherwise running uphill turns one jump into a string of tiny ones.
+    const canLand = this.vy <= 0 && this.jumpTimer <= 0;
+    if (!this.ground && !canLand && this.pos.y <= floor) {
+      this.pos.y = floor;
+    } else if (this.pos.y <= floor || (this.ground && this.pos.y - floor < 0.5 && this.vy <= 0)) {
       this.pos.y = floor; this.vy = 0; this.ground = true;
       if (!wasGround) { this._land(fallSpeed); this.noiseTimer = PLAYER.noiseTime; }
     } else this.ground = false;
