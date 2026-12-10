@@ -157,7 +157,7 @@ export class Weapon {
       const target = live.find(t => isPartOf(hit.object, t.hitTarget));
       if (target) {
         damage.set(target, (damage.get(target) || 0) + w.damage);
-        this.particles.burst(hit.point, 0xb01010, many ? 3 : 7, 3);
+        this.particles.burst(hit.point, target.hitColor ?? 0xb01010, many ? 3 : 7, 3);   // blood, or sparks for a fireball
       } else {
         this.particles.burst(hit.point, 0xa89878, many ? 2 : 5, 1.6);
       }

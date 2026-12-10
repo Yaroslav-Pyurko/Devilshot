@@ -175,6 +175,8 @@ export const FIREBALL = {
   damage: 15,
   lifetime: 4,
   hitRadius: 0.9,
+  shootRadius: 0.6,     // metres: size of the ball for bullets; any hit makes it explode in mid-air
+  shotBurst: 22,        // sparks when a ball is shot down (a normal impact makes 8)
   // Sounds (assets/sounds). Volumes are at point-blank range; all of them fade out over soundRange.
   launchVolume: 0.8,    // fireball_start_launching.mp3: leaves the imp's hand
   flightVolume: 0.3,    // synthesized roar (Roar in js/audio.js) that flies with the ball until it explodes

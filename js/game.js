@@ -84,8 +84,8 @@ export class Game {
     };
     input.onPauseRequested = () => this._pause('pause');
     input.onLook = (dx, dy) => player.look(dx, dy);
-    input.onFirePressed = () => this.weapon.tryFire(player, this.enemies);
-    input.onAltFirePressed = () => this.weapon.tryFire(player, this.enemies, true);   // shotgun: both barrels
+    input.onFirePressed = () => this.weapon.tryFire(player, this._targets());
+    input.onAltFirePressed = () => this.weapon.tryFire(player, this._targets(), true);   // shotgun: both barrels
 
     player.onDeath = () => {
       this._pause('dead');
@@ -99,6 +99,9 @@ export class Game {
       player.ammo += WEAPON.ammoPerKill;
     };
   }
+
+  // Everything a shot can hit: the imps and their fireballs in flight.
+  _targets() { return [...this.enemies, ...this.fireballs.targets]; }
 
   _setPlaying(on) {
     this.playing = on;
@@ -154,7 +157,7 @@ export class Game {
     for (const [name, w] of Object.entries(WEAPONS)) if (this.input.down(w.key)) this.weapon.select(name);   // 1, 2, 3
     if (this.input.down(WEAPON.reloadKey)) this.weapon.reload(this.player);
     // holding the button repeats only for automatic guns; semi-auto ones fire on the click itself
-    if (this.input.fireHeld && !this.weapon.stats.semiAuto) this.weapon.tryFire(this.player, this.enemies);
+    if (this.input.fireHeld && !this.weapon.stats.semiAuto) this.weapon.tryFire(this.player, this._targets());
     for (const e of this.enemies) e.update(dt);
     this.fireballs.update(dt, this.time, this.player);
     this.particles.update(dt);
