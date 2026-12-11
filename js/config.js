@@ -88,6 +88,11 @@ export const PLAYER = {
   // For reference Q3 runs at 320 units/s ~ 8 m/s; human walking pace is ~1.4 m/s.
   runSpeed: 15,         // default pace (m/s): always run, as in Quake 3
   walkSpeed: 8.5,       // while holding Shift: silent, the imp only notices you by sight (ENEMY.closeSenseRange)
+  crouchSpeed: 4.5,     // while holding Ctrl (or C): slow and silent, like walking (Q3 ducks at 1/4 speed)
+  crouchKeys: ['ControlLeft', 'ControlRight', 'KeyC'],   // C as a spare: Ctrl+W closes the browser tab
+  crouchEyeHeight: 1.05,  // eye level while crouching
+  crouchHeight: 1.25,   // collision height while crouching (standing: BODY_HEIGHT in js/world.js)
+  crouchTime: 0.12,     // seconds for the camera to go down or come back up
   quietMargin: 0.5,     // still slowing down from a run: footsteps count as quiet below walkSpeed + this
   noiseTime: 0.5,       // seconds a jump or a landing stays audible
   groundAccel: 10,      // Q3 pm_accelerate: how fast you reach top speed (~0.1 s)

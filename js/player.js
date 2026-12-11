@@ -35,9 +35,14 @@ export class Player {
     this.noiseTimer = 0; // jumps and landings stay audible for a moment
     this.jumpHeld = true;  // Space must be released before the next jump (Q3 PMF_JUMP_HELD)
     this.jumpTimer = 0;    // counts down after takeoff; while > 0 we cannot land
+    this.crouching = false;
+    this.eyeHeight = PLAYER.eyeHeight;   // eases between standing and crouching eye level
   }
 
-  eye(out) { return out.set(this.pos.x, this.pos.y + PLAYER.eyeHeight, this.pos.z); }
+  // Collision height: shorter while crouching.
+  get height() { return this.crouching ? PLAYER.crouchHeight : BODY_HEIGHT; }
+
+  eye(out) { return out.set(this.pos.x, this.pos.y + this.eyeHeight, this.pos.z); }
 
   // Can the imp hear us? Running footsteps, jumps and landings are loud; walking (Shift) is silent.
   get loud() {
@@ -67,9 +72,11 @@ export class Player {
     let wx = -sy * f + cy * s, wz = -cy * f - sy * s;
     const wl = Math.hypot(wx, wz);
     if (wl > 0) { wx /= wl; wz /= wl; }
-    // always run, like Quake 3 (cl_run 1); holding Shift walks
+    this._updateCrouch(dt, PLAYER.crouchKeys.some(k => input.down(k)));
+    // always run, like Quake 3 (cl_run 1); holding Shift walks, holding Ctrl crouches
     const walking = input.down('ShiftLeft') || input.down('ShiftRight');
-    const wishSpeed = wl > 0 ? (walking ? PLAYER.walkSpeed : PLAYER.runSpeed) : 0;
+    const pace = this.crouching ? PLAYER.crouchSpeed : walking ? PLAYER.walkSpeed : PLAYER.runSpeed;
+    const wishSpeed = wl > 0 ? pace : 0;
 
     const space = input.down('Space');
     const jumpPressed = space && !this.jumpHeld;
@@ -88,10 +95,10 @@ export class Player {
     }
 
     // move horizontally; hitting a wall kills the velocity into it so we slide along it
-    const dx = this.vel.x * dt, dz = this.vel.z * dt, r = PLAYER.radius, feet = this.pos.y;
-    this.world.pushOut(this.pos, r);
-    if (this.world.blocked(this.pos.x + dx, this.pos.z, r, feet)) this.vel.x = 0; else this.pos.x += dx;
-    if (this.world.blocked(this.pos.x, this.pos.z + dz, r, feet)) this.vel.z = 0; else this.pos.z += dz;
+    const dx = this.vel.x * dt, dz = this.vel.z * dt, r = PLAYER.radius, feet = this.pos.y, h = this.height;
+    this.world.pushOut(this.pos, r, h);
+    if (this.world.blocked(this.pos.x + dx, this.pos.z, r, feet, h)) this.vel.x = 0; else this.pos.x += dx;
+    if (this.world.blocked(this.pos.x, this.pos.z + dz, r, feet, h)) this.vel.z = 0; else this.pos.z += dz;
     if (Math.abs(this.pos.x) > ARENA.limit) { this.pos.x = clamp(this.pos.x, -ARENA.limit, ARENA.limit); this.vel.x = 0; }
     if (Math.abs(this.pos.z) > ARENA.limit) { this.pos.z = clamp(this.pos.z, -ARENA.limit, ARENA.limit); this.vel.z = 0; }
 
@@ -103,7 +110,7 @@ export class Player {
     this.vy -= PLAYER.gravity * dt;
     const ceiling = this.world.ceilingAt(this.pos.x, this.pos.z, this.pos.y, PLAYER.radius);
     this.pos.y += this.vy * dt;
-    if (this.vy > 0 && this.pos.y + BODY_HEIGHT > ceiling) { this.pos.y = ceiling - BODY_HEIGHT; this.vy = 0; }
+    if (this.vy > 0 && this.pos.y + h > ceiling) { this.pos.y = ceiling - h; this.vy = 0; }
     const floor = this.world.floorAt(this.pos.x, this.pos.z, this.pos.y, PLAYER.radius);
     // Still rising or just took off: a slope under us pushes us up but does not count as landing,
     // otherwise running uphill turns one jump into a string of tiny ones.
@@ -123,6 +130,19 @@ export class Player {
         this.hurt(Math.round(LAVA.damagePerSecond * LAVA.damageTick));
       }
     } else this.lavaTimer = 0;
+  }
+
+  // Q3 PM_CheckDuck: crouch while the key is held; stand up only when there is room above the head.
+  // The body shrinks at once, the camera eases down / up over crouchTime.
+  _updateCrouch(dt, held) {
+    if (held) this.crouching = true;
+    else if (this.crouching) {
+      const ceiling = this.world.ceilingAt(this.pos.x, this.pos.z, this.pos.y, PLAYER.radius);
+      if (ceiling - this.pos.y >= BODY_HEIGHT) this.crouching = false;
+    }
+    const target = this.crouching ? PLAYER.crouchEyeHeight : PLAYER.eyeHeight;
+    const step = (PLAYER.eyeHeight - PLAYER.crouchEyeHeight) * dt / PLAYER.crouchTime;
+    this.eyeHeight += clamp(target - this.eyeHeight, -step, step);
   }
 
   // Q3 PM_Friction: slow down proportionally, but never slower than stopSpeed allows.

@@ -283,9 +283,10 @@ export class World {
 
   // ---------- queries ----------
 
-  // Does a circle at (x, z) with this body span collide? feetY defaults to the terrain there.
-  blocked(x, z, r, feetY = heightAt(x, z)) {
-    const lo = feetY + STEP_HEIGHT, hi = feetY + BODY_HEIGHT;
+  // Does a circle at (x, z) with this body span collide? feetY defaults to the terrain there;
+  // height is the body's (shorter while crouching, so you fit under low ceilings).
+  blocked(x, z, r, feetY = heightAt(x, z), height = BODY_HEIGHT) {
+    const lo = feetY + STEP_HEIGHT, hi = feetY + height;
     for (const b of this.boxes) {
       const nx = clamp(x, b.minX, b.maxX), nz = clamp(z, b.minZ, b.maxZ);
       if (minBaseNear(b, x, z, r) >= hi) continue;         // high enough to walk under
@@ -323,8 +324,8 @@ export class World {
 
   // Safety net: if the body ended up overlapping a solid, push it out the shortest way.
   // Normal movement never causes this, but it makes getting permanently stuck impossible.
-  pushOut(p, r) {
-    const lo = p.y + STEP_HEIGHT, hi = p.y + BODY_HEIGHT;
+  pushOut(p, r, height = BODY_HEIGHT) {
+    const lo = p.y + STEP_HEIGHT, hi = p.y + height;
     for (const b of this.boxes) {
       const nx = clamp(p.x, b.minX, b.maxX), nz = clamp(p.z, b.minZ, b.maxZ);
       const dx = p.x - nx, dz = p.z - nz, d2 = dx * dx + dz * dz;

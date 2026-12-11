@@ -16,11 +16,13 @@ export class Input {
 
     addEventListener('keydown', e => {
       this.keys[e.code] = true;
-      if (e.code === 'Space' && this.enabled) e.preventDefault();
+      if ((e.code === 'Space' || e.ctrlKey) && this.enabled) e.preventDefault();   // Ctrl crouches: no Ctrl+D, Ctrl+S...
       if (e.code === 'Escape' && this.fallback && this.enabled) this.onPauseRequested();
     });
     addEventListener('keyup', e => { this.keys[e.code] = false; });
     addEventListener('blur', () => this.releaseAll());
+    // Ctrl+W (crouch + forward) closes the tab and no page can block it: ask before leaving mid-game
+    addEventListener('beforeunload', e => { if (this.enabled) { e.preventDefault(); e.returnValue = ''; } });
 
     addEventListener('mousemove', e => {
       if (this.enabled && (this.locked || this.fallback)) this.onLook(e.movementX, e.movementY);

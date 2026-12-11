@@ -13,7 +13,7 @@ Everything (Three.js, fonts) is in the repo, so it works offline.
 
 ## Controls
 
-WASD move, mouse look, LMB shoot (hold for auto fire), RMB shotgun: both barrels at once, 1 pistol, 2 shotgun, 3 railgun, R reload, Shift walk (running is the default), Space jump, Esc pause.
+WASD move, mouse look, LMB shoot (hold for auto fire), RMB shotgun: both barrels at once, 1 pistol, 2 shotgun, 3 railgun, R reload, Shift walk (running is the default), Ctrl or C crouch, Space jump, Esc pause.
 
 ## Structure
 

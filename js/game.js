@@ -169,7 +169,7 @@ export class Game {
     // head bob scales with actual speed, so it fades in and out with acceleration
     const speedK = Math.min(1, p.speed / PLAYER.runSpeed);
     const headBob = reduceMotion || !p.ground ? 0 : Math.sin(p.bob) * PLAYER.headBob * speedK;
-    this.camera.position.set(p.pos.x, p.pos.y + PLAYER.eyeHeight + headBob + p.landOffset, p.pos.z);
+    this.camera.position.set(p.pos.x, p.pos.y + p.eyeHeight + headBob + p.landOffset, p.pos.z);
     this.camera.rotation.set(p.pitch, p.yaw, 0);
     this.world.update(dt, this.camera);
     this.renderer.clear();
