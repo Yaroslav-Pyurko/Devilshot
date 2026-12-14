@@ -3,6 +3,11 @@
 export const RENDER = {
   maxPixelRatio: 1.5,   // render at native resolution up to this devicePixelRatio; lower it if FPS drops
   fovHorizontal: 90,   // degrees, kept constant on any aspect ratio (modern shooters: 90-100)
+  // Lighting is computed in linear HDR; tone mapping squeezes it into the screen's range so lava,
+  // fireballs and muzzle flashes roll off softly instead of clipping. 'aces' (filmic, contrasty) keeps
+  // the dark hellish mood best; 'neutral' (Khronos PBR Neutral) and 'agx' look flatter here; 'none' clips.
+  toneMapping: 'aces',
+  exposure: 1.3,        // ACES darkens mid-tones; 1.3 brings the scene back to its pre-r187 brightness
   fogColor: 0x3b1a12,
   fogNear: 6,
   fogFar: 80

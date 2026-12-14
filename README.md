@@ -1,6 +1,6 @@
 # Devilshot
 
-DOOM-style 3D shooter spike in the browser. Three.js r128, plain ES modules, no build step.
+DOOM-style 3D shooter spike in the browser. Three.js r187, plain ES modules with an import map, no build step.
 
 ## Run
 
@@ -44,8 +44,9 @@ js/i18n.js          interface translations (English, Ukrainian, Polish, Hebrew w
 js/textures.js      texture loading/filtering, particle sprites
 js/audio.js         WebAudio: recorded samples, positional voices, synthesized roar and effects
 js/utils.js         small helpers
-lib/three.module.js Three.js r128 (MIT, see lib/three.LICENSE.txt)
-lib/GLTFLoader.js   Three.js r128 glTF loader (examples/jsm, import path pointed at three.module.js)
+lib/three.module.js Three.js r187 (+ three.core.js; MIT, see lib/three.LICENSE.txt). Linear colour pipeline:
+                    sRGB textures, ACES tone mapping (RENDER.toneMapping / exposure in js/config.js)
+lib/addons/         Three.js r187 addons, unmodified: GLTFLoader + the utils it imports ('three' via the import map in index.html)
 assets/fonts/       Rubik (display) and IBM Plex Sans (+ Hebrew), split by script; OFL licences included
 assets/textures/    512px seamless albedo + normal maps: sand, lava (+ glow map), bricks, concrete (generated)
 assets/models/      pistol.glb: "Animated Pistol" by Quaternius, CC0 (public domain)

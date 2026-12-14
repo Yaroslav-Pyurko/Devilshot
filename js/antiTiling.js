@@ -40,7 +40,7 @@ vec4 atTex(sampler2D s, vec2 uv, vec2 off) {
 
 const MAP = /* glsl */`
 #ifdef USE_MAP
-  vec2 atUv0 = vUv, atUv1 = vUv * atFarScale + 17.0;
+  vec2 atUv0 = vMapUv, atUv1 = vMapUv * atFarScale + 17.0;
   vec2 atA0, atB0, atA1, atB1; float atF0, atF1;
   atSetup(atUv0, atA0, atB0, atF0);
   atSetup(atUv1, atA1, atB1, atF1);
@@ -51,7 +51,6 @@ const MAP = /* glsl */`
   float atW0 = smoothstep(0.2, 0.8, atF0 - 0.1 * dot(atC0a.rgb - atC0b.rgb, vec3(1.0)));
   float atW1 = smoothstep(0.2, 0.8, atF1 - 0.1 * dot(atC1a.rgb - atC1b.rgb, vec3(1.0)));
   vec4 texelColor = mix(mix(atC0a, atC0b, atW0), mix(atC1a, atC1b, atW1), atFar);
-  texelColor = mapTexelToLinear(texelColor);
   // macro variation: two octaves of slow world-space noise
   float atM = atNoise(vATWorld * atMacroScale) * 0.65 + atNoise(vATWorld * atMacroScale * 3.1 + 5.0) * 0.35;
   float atM2 = atNoise(vATWorld * atMacroScale * 0.7 + 31.0);
@@ -61,7 +60,7 @@ const MAP = /* glsl */`
 #endif
 `;
 
-const NORMAL_LOOKUP = 'vec3 mapN = texture2D( normalMap, vUv ).xyz * 2.0 - 1.0;';
+const NORMAL_LOOKUP = 'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;';
 const NORMAL = /* glsl */`
   vec3 mapN = mix(mix(atTex(normalMap, atUv0, atA0), atTex(normalMap, atUv0, atB0), atW0).xyz,
                   mix(atTex(normalMap, atUv1, atA1), atTex(normalMap, atUv1, atB1), atW1).xyz, atFar) * 2.0 - 1.0;
@@ -72,7 +71,6 @@ const NORMAL = /* glsl */`
  * @param {object} o  farScale, farRange [start, end] metres, macroScale (1/metres), macroStrength, cellScale
  */
 export function applyAntiTiling(material, o) {
-  material.extensions = { ...material.extensions, derivatives: true, shaderTextureLOD: true };   // WebGL1
   material.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, {
       atFarScale: { value: o.farScale },
@@ -88,6 +86,9 @@ export function applyAntiTiling(material, o) {
       .replace('#include <common>', '#include <common>\n' + PARS)
       .replace('#include <map_fragment>', MAP)
       .replace('#include <normal_fragment_maps>', THREE.ShaderChunk.normal_fragment_maps.replace(NORMAL_LOOKUP, NORMAL));
+    // fail loudly if a three.js update renames the chunks we patch, instead of silently losing the effect
+    if (!shader.fragmentShader.includes('atSetup(atUv0') || !shader.fragmentShader.includes('atTex(normalMap'))
+      console.error('antiTiling: shader chunks changed, patch not applied');
   };
   material.customProgramCacheKey = () => 'antiTiling';
   return material;

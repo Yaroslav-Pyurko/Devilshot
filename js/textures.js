@@ -13,8 +13,12 @@ function setupFiltering(t, anisotropy) {
   return t;
 }
 
-function loadTexture(loader, name, anisotropy) {
-  return setupFiltering(loader.load(TEX_DIR + name), anisotropy);
+// Colour textures (albedo, emissive) are stored in sRGB; data textures (normal maps) are linear.
+// Marking them lets the GPU decode sRGB to linear on sampling, so lighting is computed in linear space.
+function loadTexture(loader, name, anisotropy, srgb = false) {
+  const t = setupFiltering(loader.load(TEX_DIR + name), anisotropy);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }
 
 function canvasTexture(w, h, draw, anisotropy = 1) {
@@ -22,6 +26,7 @@ function canvasTexture(w, h, draw, anisotropy = 1) {
   c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;   // drawn with CSS colours
   t.magFilter = THREE.LinearFilter;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.anisotropy = anisotropy;
@@ -32,17 +37,17 @@ export function createTextures(renderer) {
   const anisotropy = renderer.capabilities.getMaxAnisotropy();
   const loader = new THREE.TextureLoader();
 
-  const ground = loadTexture(loader, 'ground_albedo.png', anisotropy);
+  const ground = loadTexture(loader, 'ground_albedo.png', anisotropy, true);
   const groundNormal = loadTexture(loader, 'ground_normal.png', anisotropy);
   for (const t of [ground, groundNormal]) t.repeat.set(40, 40);
   // lava pools: one tile covers ~4 m, the pool mesh scales its UVs to match
-  const lava = loadTexture(loader, 'lava_albedo.png', anisotropy);
+  const lava = loadTexture(loader, 'lava_albedo.png', anisotropy, true);
   const lavaNormal = loadTexture(loader, 'lava_normal.png', anisotropy);
-  const lavaEmissive = loadTexture(loader, 'lava_emissive.png', anisotropy);
+  const lavaEmissive = loadTexture(loader, 'lava_emissive.png', anisotropy, true);
 
-  const wall = loadTexture(loader, 'bricks_albedo.png', anisotropy);
+  const wall = loadTexture(loader, 'bricks_albedo.png', anisotropy, true);
   const wallNormal = loadTexture(loader, 'bricks_normal.png', anisotropy);
-  const concrete = loadTexture(loader, 'concrete_albedo.png', anisotropy);
+  const concrete = loadTexture(loader, 'concrete_albedo.png', anisotropy, true);
   const concreteNormal = loadTexture(loader, 'concrete_normal.png', anisotropy);
 
   // soft round particle

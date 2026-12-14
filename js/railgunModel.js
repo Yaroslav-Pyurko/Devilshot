@@ -145,7 +145,7 @@ export function buildRailgun(envMap) {
   }
 
   // green light inside the flask: makes the coils, hose and caps glow
-  const light = new THREE.PointLight(0x40ff70, 1.2, 0.5, 2);
+  const light = new THREE.PointLight(0x40ff70, 1.2 * Math.PI, 0.5, 2);
   light.position.set(0, 0, -0.1);
   gun.add(light);
 
@@ -163,7 +163,7 @@ export function animateRailgun(gun, dt, time, charge) {
   const shimmer = 0.92 + 0.08 * Math.sin(time * 7) * Math.sin(time * 3.1);
   const glow = (0.25 + 0.95 * charge * charge) * shimmer;
   u.liquid.emissiveIntensity = glow;
-  u.light.intensity = 1.4 * glow;
+  u.light.intensity = 1.4 * Math.PI * glow;
   u.emitter.material.color.setHSL(0.37, 1, 0.35 + 0.4 * charge);
   for (const b of u.bubbles) {
     const d = b.userData;

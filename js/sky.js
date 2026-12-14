@@ -59,6 +59,8 @@ const fragmentShader = /* glsl */`
     // melt into the fog at and below the horizon so the dome has no visible seam
     col = mix(uFog, col, smoothstep(-0.02, 0.12, h));
     gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
   }
 `;
 

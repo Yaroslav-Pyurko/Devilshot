@@ -257,7 +257,7 @@ export class World {
     mesh.position.set(x, level, z);
     this.scene.add(mesh);
     // warm light spilling onto the sand around the pool
-    const light = new THREE.PointLight(0xff4a14, 1.4, r * 2.6, 2);
+    const light = new THREE.PointLight(0xff4a14, 1.4 * Math.PI, r * 2.6, 2);
     light.position.set(x, level + 1.2, z);
     this.scene.add(light);
     this.lavaPools.push({ x, z, r, level, light, flicker: Math.random() * 10 });
@@ -269,7 +269,7 @@ export class World {
     for (const t of this.lavaTextures) { t.offset.x += LAVA.flow[0] * dt; t.offset.y += LAVA.flow[1] * dt; }
     for (const p of this.lavaPools) {
       p.flicker += dt;
-      p.light.intensity = 1.4 + Math.sin(p.flicker * 3.1) * 0.15 + Math.sin(p.flicker * 7.3) * 0.08;
+      p.light.intensity = (1.4 + Math.sin(p.flicker * 3.1) * 0.15 + Math.sin(p.flicker * 7.3) * 0.08) * Math.PI;
     }
   }
 

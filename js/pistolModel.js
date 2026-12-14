@@ -2,7 +2,7 @@
 // Loaded with GLTFLoader, turned to point down -Z like the shotgun, scaled to a real pistol size
 // and given the viewmodel's reflections. Its own Fire animation (slide and trigger) plays on each shot.
 import * as THREE from '../lib/three.module.js';
-import { GLTFLoader } from '../lib/GLTFLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const URL = 'assets/models/pistol.glb';
 const MODEL_LENGTH = 9.73;                         // muzzle to back of the grip, in model units

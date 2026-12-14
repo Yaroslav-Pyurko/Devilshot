@@ -55,6 +55,7 @@ function woodTexture() {
     g.stroke();
   }
   const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(2.5, 7); // extrusion UVs are in metres, so tile the grain densely
   t.anisotropy = 4;
@@ -226,8 +227,8 @@ export class ViewModel {
     this.materials = createMaterials(envMap);
 
     // lighting tuned to match the hellish world: warm key from above, dim red fill from below
-    this.scene.add(new THREE.HemisphereLight(0xfff0e6, 0x2a0c06, 0.55));
-    const key = new THREE.DirectionalLight(0xffffff, 1.0);
+    this.scene.add(new THREE.HemisphereLight(0xfff0e6, 0x2a0c06, 0.55 * Math.PI));
+    const key = new THREE.DirectionalLight(0xffffff, 1.0 * Math.PI);
     key.position.set(-1, 2, 1);
     this.scene.add(key);
     this.flashLight = new THREE.PointLight(0xffb050, 0, 1.6, 2);
@@ -366,7 +367,7 @@ export class ViewModel {
         f.scale.setScalar((0.09 + Math.random() * 0.05) * gun.cfg.flashSize);
       }
     }
-    this.flashLight.intensity = flashing ? 3 : 0;
+    this.flashLight.intensity = flashing ? 3 * Math.PI : 0;
     if (flashing) this.flashLight.position.set(this.root.position.x, this.root.position.y + 0.05, this.root.position.z - 0.5);
   }
 

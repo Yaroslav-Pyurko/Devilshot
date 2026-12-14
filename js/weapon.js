@@ -20,7 +20,7 @@ export class Weapon {
     this._dir = new THREE.Vector3(); this._origin = new THREE.Vector3();
     this._end = new THREE.Vector3(); this._start = new THREE.Vector3();
     // Light is created once with intensity 0: adding/removing lights forces shader recompiles.
-    this.muzzleLight = new THREE.PointLight(0xffc070, 0, 20);
+    this.muzzleLight = new THREE.PointLight(0xffc070, 0, 20, 1)   // decay 1: the r128 default it was tuned with;
     this.muzzleLight.position.set(0, 0, -1);
     camera.add(this.muzzleLight);
     this.reset();
@@ -90,7 +90,7 @@ export class Weapon {
     this.cooldown -= dt;
     this.flash -= dt;
     this.recoil = Math.max(0, this.recoil - dt * 5);
-    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 30);
+    this.muzzleLight.intensity = Math.max(0, this.muzzleLight.intensity - dt * 30 * Math.PI);
     if (this.switchTimer > 0) {
       this.switchTimer -= dt;
       // halfway the old gun is out of sight: swap to the new one, which then comes up
@@ -133,7 +133,7 @@ export class Weapon {
     this.recoil = w.crosshairKick;
     this.justFired = true;
     this.muzzleLight.color.setHex(w.light);
-    this.muzzleLight.intensity = 3.5;
+    this.muzzleLight.intensity = 3.5 * Math.PI;
     for (let i = 0; i < shots; i++) sfx[w.sound](i);   // both barrels: two blasts, the second a hair later
 
     // aim frame of the camera; each pellet flies in a random direction inside the spread cone

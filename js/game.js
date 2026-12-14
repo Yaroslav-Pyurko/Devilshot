@@ -17,6 +17,7 @@ import { Input } from './input.js';
 import { Overlay } from './overlay.js';
 
 const $ = id => document.getElementById(id);
+const TONE_MAPPING = { none: THREE.NoToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping };
 
 export class Game {
   constructor() {
@@ -52,6 +53,10 @@ export class Game {
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(this._pixelRatio());
     this.renderer.autoClear = false; // world and weapon are drawn in two passes
+    // colour pipeline: sRGB textures are decoded to linear, lit in linear HDR, tone mapped, encoded to sRGB
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = TONE_MAPPING[RENDER.toneMapping] ?? THREE.NoToneMapping;
+    this.renderer.toneMappingExposure = RENDER.exposure;
     $('stage').appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -62,8 +67,8 @@ export class Game {
     this.camera.rotation.order = 'YXZ';
     this.scene.add(this.camera);
 
-    this.scene.add(new THREE.HemisphereLight(0xffc8a0, 0x2a0e06, 0.75));
-    const sun = new THREE.DirectionalLight(0xffa070, 0.85);
+    this.scene.add(new THREE.HemisphereLight(0xffc8a0, 0x2a0e06, 0.75 * Math.PI));
+    const sun = new THREE.DirectionalLight(0xffa070, 0.85 * Math.PI);
     sun.position.set(40, 60, 20);
     this.scene.add(sun);
   }
