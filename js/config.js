@@ -13,6 +13,15 @@ export const RENDER = {
   fogFar: 80
 };
 
+// Simulation clock (js/game.js). Gameplay runs in fixed ticks, like any fps game servers (sv_fps) and
+// Unity's FixedUpdate: jump height, friction and air control are identical at 60, 144 or 240 FPS.
+// The renderer draws between the last two ticks (interpolation), so motion stays smooth at any FPS.
+export const SIM = {
+  tickRate: 125,        // ticks per second (Q3 com_maxfps 125 is the classic value movement was tuned at)
+  maxFrameTime: 0.1,    // seconds; a longer hitch (tab switch, GC) is not caught up, the game just pauses
+  maxTicksPerFrame: 15  // safety cap so a slow machine never falls into a catch-up spiral
+};
+
 // Crosshair (js/hud.js)
 export const HUD = {
   comfortDot: true,     // fixed dot in the centre: a steady reference point that helps against motion sickness

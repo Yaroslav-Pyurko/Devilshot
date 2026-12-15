@@ -26,6 +26,7 @@ export class Imp {
     this.onDamaged = (amount, killed) => {};   // every hit, before death is handled
 
     this.pos = new THREE.Vector3();
+    this.prevPos = new THREE.Vector3();   // start of the last tick, for render interpolation
     this.lastSeen = new THREE.Vector2();
     this.wanderTarget = new THREE.Vector2();
     this.rig = new ImpRig(ENEMY.height);
@@ -69,7 +70,14 @@ export class Imp {
     this.deadT = -1;
     this._pickWanderTarget();
     this.yaw = Math.atan2(this.wanderTarget.x - x, this.wanderTarget.y - z);
-    this._syncModel(0);
+    this.settle();   // a respawn is a teleport: no sliding across the map
+    this.render(0, 1);
+  }
+
+  settle() {
+    this.prevPos.copy(this.pos);
+    this.prevYaw = this.yaw;
+    this.prevWalkPhase = this.walkPhase;
   }
 
   respawnAwayFrom(p) {
@@ -112,12 +120,13 @@ export class Imp {
     } else sfx.enemyPain();
   }
 
+  // One fixed simulation tick: AI, movement, attacks. The model is posed in render().
   update(dt) {
+    this.settle();
     if (!this.alive) {
       this.respawnTimer -= dt;
       this.deadT += dt;
       if (this.respawnTimer <= 0) this.respawnAwayFrom(this.player.pos);
-      this._syncModel(dt);
       return;
     }
     this.attackCooldown -= dt; this.attackAnim -= dt; this.painTimer -= dt; this.losTimer -= dt;
@@ -134,7 +143,6 @@ export class Imp {
     this._move(dt, speed);
     this._updateAttacks(dt);
     this._face(dt, dx, dz);
-    this._syncModel(dt);
   }
 
   // Sight check, throttled because raycasts against the terrain are not free.
@@ -274,12 +282,14 @@ export class Imp {
     this.wanderTimer = 8;
   }
 
-  _syncModel(dt) {
-    this.rig.root.position.copy(this.pos);
-    this.rig.root.rotation.y = this.yaw;
+  // Every rendered frame: place and animate the model `alpha` of the way from the previous tick to this one.
+  render(dt, alpha) {
+    this.rig.root.position.lerpVectors(this.prevPos, this.pos, alpha);
+    const turn = ((this.yaw - this.prevYaw + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    this.rig.root.rotation.y = this.prevYaw + turn * alpha;   // the short way round
     this.rig.update({
       dt,
-      walkPhase: this.walkPhase,
+      walkPhase: THREE.MathUtils.lerp(this.prevWalkPhase, this.walkPhase, alpha),
       moveSpeed: this.alive ? this.moveSpeed : 0,
       attackT: this.throwT >= 0 ? this.throwT / THROW_TIME : -1,
       meleeT: this.meleeT >= 0 ? this.meleeT / MELEE_TIME : -1,

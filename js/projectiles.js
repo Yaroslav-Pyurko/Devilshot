@@ -40,7 +40,7 @@ export class Fireballs {
     const hitbox = new THREE.Mesh(this._hitGeo, this._hitMat);
     sprite.add(hitbox);
     hitbox.scale.setScalar(1 / sprite.scale.x);   // the sprite pulses; keep the hitbox its own size
-    const fb = { sprite, hitbox, vel, life: FIREBALL.lifetime, voice };
+    const fb = { sprite, hitbox, vel, life: FIREBALL.lifetime, voice, pos: from.clone(), prev: from.clone() };
     fb.target = {
       hitTarget: hitbox, alive: true, hitColor: 0xff8a20,
       takeDamage: () => { fb.shot = true; fb.target.alive = false; }   // bursts on the next update
@@ -61,10 +61,19 @@ export class Fireballs {
     }
   }
 
+  settle() { for (const fb of this.items) fb.prev.copy(fb.pos); }
+
+  // Every rendered frame: draw each ball `alpha` of the way from the previous tick to this one.
+  render(alpha) {
+    for (const fb of this.items) fb.sprite.position.lerpVectors(fb.prev, fb.pos, alpha);
+  }
+
+  // One fixed simulation tick: flight and collisions use the simulated position fb.pos.
   update(dt, time, player) {
     const eye = player.eye(this._eye);
     for (let i = this.items.length - 1; i >= 0; i--) {
-      const fb = this.items[i], p = fb.sprite.position;
+      const fb = this.items[i], p = fb.pos;
+      fb.prev.copy(p);
       fb.life -= dt;
       p.addScaledVector(fb.vel, dt);
       const s = 0.85 + Math.sin(time * 40 + i) * 0.12;

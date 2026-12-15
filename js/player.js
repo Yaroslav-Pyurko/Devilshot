@@ -10,6 +10,7 @@ export class Player {
   constructor(world) {
     this.world = world;
     this.pos = new THREE.Vector3();
+    this.prevPos = new THREE.Vector3();   // position at the start of the last tick, for render interpolation
     this.onDeath = () => {};
     this.reset();
   }
@@ -37,7 +38,27 @@ export class Player {
     this.jumpTimer = 0;    // counts down after takeoff; while > 0 we cannot land
     this.crouching = false;
     this.eyeHeight = PLAYER.eyeHeight;   // eases between standing and crouching eye level
+    this.settle();
   }
+
+  // Remember this tick's state: the renderer draws between it and the next one.
+  settle() {
+    this.prevPos.copy(this.pos);
+    this.prevEyeHeight = this.eyeHeight;
+    this.prevLandOffset = this.landOffset;
+    this.prevBob = this.bob;
+  }
+
+  // Camera height and position for drawing, `alpha` (0..1) of the way from the previous tick to this one.
+  // Yaw and pitch are not interpolated: mouse look is applied the moment the mouse moves.
+  viewPosition(out, alpha) {
+    out.lerpVectors(this.prevPos, this.pos, alpha);
+    out.y += THREE.MathUtils.lerp(this.prevEyeHeight, this.eyeHeight, alpha)
+           + THREE.MathUtils.lerp(this.prevLandOffset, this.landOffset, alpha);
+    return out;
+  }
+  viewBob(alpha) { return THREE.MathUtils.lerp(this.prevBob, this.bob, alpha); }
+  viewLandOffset(alpha) { return THREE.MathUtils.lerp(this.prevLandOffset, this.landOffset, alpha); }
 
   // Collision height: shorter while crouching.
   get height() { return this.crouching ? PLAYER.crouchHeight : BODY_HEIGHT; }
@@ -58,7 +79,9 @@ export class Player {
   }
 
   // Quake 3 style movement (PM_Friction / PM_Accelerate / PM_AirMove), in metres.
+  // Called once per fixed simulation tick, so dt is always the same (SIM.tickRate).
   update(dt, input) {
+    this.settle();
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.noiseTimer = Math.max(0, this.noiseTimer - dt);
     this.jumpTimer = Math.max(0, this.jumpTimer - dt);

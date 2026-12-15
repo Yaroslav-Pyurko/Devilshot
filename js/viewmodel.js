@@ -291,7 +291,7 @@ export class ViewModel {
     this.camera.updateProjectionMatrix();
   }
 
-  update(dt, player, weapon) {
+  update(dt, player, weapon, alpha = 1) {
     // look sway: the gun lags behind fast mouse movement, then settles
     if (this.lastYaw === null) { this.lastYaw = player.yaw; this.lastPitch = player.pitch; }
     const dYaw = player.yaw - this.lastYaw, dPitch = player.pitch - this.lastPitch;
@@ -335,12 +335,13 @@ export class ViewModel {
     // walk bob: figure-eight, damped when standing or airborne
     const moving = Math.min(1, player.speed / 8) * (player.ground ? 1 : 0.2);
     const bobAmt = reduceMotion ? 0 : VIEWMODEL.bobAmount * moving;
-    const bx = Math.cos(player.bob * 0.5) * bobAmt;
-    const by = -Math.abs(Math.sin(player.bob * 0.5)) * bobAmt * 0.7;
+    const bob = player.viewBob(alpha);   // between the last two simulation ticks, like the camera
+    const bx = Math.cos(bob * 0.5) * bobAmt;
+    const by = -Math.abs(Math.sin(bob * 0.5)) * bobAmt * 0.7;
 
     const [px, py, pz] = gun.cfg.position;
     // the gun also dips a little on landing, slightly more than the camera
-    const land = player.landOffset * 0.3;
+    const land = player.viewLandOffset(alpha) * 0.3;
     // switching: the gun drops down and tilts away, eased so it starts and stops softly
     const h = weapon.holster, drop = h * h * (3 - 2 * h);
     const rl = weapon.reloadProgress;

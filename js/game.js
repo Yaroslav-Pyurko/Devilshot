@@ -1,6 +1,6 @@
 // Wires all systems together and runs the main loop.
 import * as THREE from '../lib/three.module.js';
-import { RENDER, PLAYER, WEAPON, WEAPONS, ENEMY } from './config.js';
+import { RENDER, SIM, PLAYER, WEAPON, WEAPONS, ENEMY } from './config.js';
 import { reduceMotion } from './utils.js';
 import { unlockAudio, LoopSound } from './audio.js';
 import { createTextures } from './textures.js';
@@ -17,6 +17,7 @@ import { Input } from './input.js';
 import { Overlay } from './overlay.js';
 
 const $ = id => document.getElementById(id);
+const TICK = 1 / SIM.tickRate;   // seconds per simulation tick
 const TONE_MAPPING = { none: THREE.NoToneMapping, neutral: THREE.NeutralToneMapping, aces: THREE.ACESFilmicToneMapping, agx: THREE.AgXToneMapping };
 
 export class Game {
@@ -24,6 +25,8 @@ export class Game {
     this.playing = false;
     this.time = 0;
     this.lastFrame = performance.now();
+    this.accumulator = 0;   // simulation time owed: real time passed but not yet simulated
+    this._view = new THREE.Vector3();
 
     this._initRenderer();
     const textures = createTextures(this.renderer);
@@ -120,6 +123,7 @@ export class Game {
   }
 
   reset() {
+    this.accumulator = 0;
     this.player.reset();
     this.weapon.reset();
     this.fireballs.clear();
@@ -143,20 +147,40 @@ export class Game {
     this.hud.resize();
   }
 
+  // Fixed timestep with interpolation (Glenn Fiedler, "Fix Your Timestep!"): the simulation always
+  // advances in TICK steps, as many as real time allows; the frame is then drawn between the last two
+  // ticks, `alpha` of the way, so nothing judders when the frame rate and tick rate don't line up.
   start() {
     const loop = now => {
       requestAnimationFrame(loop);
-      const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
+      const frameDt = Math.min(SIM.maxFrameTime, (now - this.lastFrame) / 1000);
       this.lastFrame = now;
-      this.update(dt);
-      this.render(dt);
+      this.accumulator += frameDt;
+      let ticks = 0;
+      while (this.accumulator >= TICK && ticks < SIM.maxTicksPerFrame) {
+        this.update(TICK);
+        this.accumulator -= TICK;
+        ticks++;
+      }
+      if (ticks === SIM.maxTicksPerFrame) this.accumulator = Math.min(this.accumulator, TICK);   // too slow: drop the debt
+      // paused: nothing moves, so draw the last state exactly instead of between two ticks
+      // visual springs and effects were tuned with frame time capped at 50 ms; keep them stable on hitches
+      this.render(Math.min(frameDt, 0.05), this.playing ? this.accumulator / TICK : 1);
     };
     requestAnimationFrame(loop);
   }
 
+  // One fixed simulation tick (dt = TICK): all gameplay, movement, AI, damage.
   update(dt) {
     this.weapon.update(dt, this.player, this.playing);
-    if (!this.playing) { this.player.hurtFlash = Math.max(0, this.player.hurtFlash - dt); return; }
+    if (!this.playing) {
+      this.player.hurtFlash = Math.max(0, this.player.hurtFlash - dt);
+      // frozen: previous tick = current tick, so resuming does not replay a fraction of the last move
+      this.player.settle();
+      for (const e of this.enemies) e.settle();
+      this.fireballs.settle();
+      return;
+    }
     this.time += dt;
     this.player.update(dt, this.input);
     for (const [name, w] of Object.entries(WEAPONS)) if (this.input.down(w.key)) this.weapon.select(name);   // 1, 2, 3
@@ -165,21 +189,26 @@ export class Game {
     if (this.input.fireHeld && !this.weapon.stats.semiAuto) this.weapon.tryFire(this.player, this._targets());
     for (const e of this.enemies) e.update(dt);
     this.fireballs.update(dt, this.time, this.player);
-    this.particles.update(dt);
-    this.beams.update(dt);
   }
 
-  render(dt) {
+  // Every displayed frame: dt is the real frame time, alpha (0..1) how far we are between the last two ticks.
+  render(dt, alpha) {
     const p = this.player;
     // head bob scales with actual speed, so it fades in and out with acceleration
     const speedK = Math.min(1, p.speed / PLAYER.runSpeed);
-    const headBob = reduceMotion || !p.ground ? 0 : Math.sin(p.bob) * PLAYER.headBob * speedK;
-    this.camera.position.set(p.pos.x, p.pos.y + p.eyeHeight + headBob + p.landOffset, p.pos.z);
+    const headBob = reduceMotion || !p.ground ? 0 : Math.sin(p.viewBob(alpha)) * PLAYER.headBob * speedK;
+    p.viewPosition(this.camera.position, alpha).y += headBob;
     this.camera.rotation.set(p.pitch, p.yaw, 0);
+    // entities between ticks; short-lived visual effects simply run on frame time (frozen while paused)
+    for (const e of this.enemies) e.render(dt, alpha);
+    this.fireballs.render(alpha);
+    const fxDt = this.playing ? dt : 0;
+    this.particles.update(fxDt);
+    this.beams.update(fxDt);
     this.world.update(dt, this.camera);
     this.renderer.clear();
     this.renderer.render(this.scene, this.camera);
-    this.viewModel.update(dt, p, this.weapon);
+    this.viewModel.update(dt, p, this.weapon, alpha);
     this.viewModel.render(this.renderer);
     this.hud.update(dt, p, this.weapon, this.enemy, this.camera);
     this._updateEnemyAudio();
