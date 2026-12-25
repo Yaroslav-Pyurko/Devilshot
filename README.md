@@ -33,7 +33,7 @@ js/viewmodel.js     first-person guns (chrome double-barrel + pistol): own rende
 js/pistolModel.js   loads the pistol glTF (Quaternius, CC0), materials and its Fire / Reload animations
 js/railgunModel.js  procedural railgun: two jars and a glowing green flask, coil rings, corrugated hose, bubbles
 js/enemy.js         Imp AI state machine (wander, chase, search), attack timing
-js/impModel.js      original low-poly imp: procedural skeleton, walk/throw/melee/pain/death animations
+js/impModel.js      original low-poly red-and-black winged demon built in code: skeleton, walk/throw/melee/pain/death and wing animations; colours, limb and wing size are constants at the top
 js/projectiles.js   enemy fireballs
 js/particles.js     hit puffs, blood, explosion sparks
 js/hud.js           crosshair canvas, floating damage numbers (menu option), status bar
