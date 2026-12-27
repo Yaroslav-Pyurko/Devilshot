@@ -26,7 +26,6 @@ function createMaterials() {
     skin: std({ vertexColors: true, emissive: 0xff2008, emissiveIntensity: 0, roughness: 0.6 }),
     membrane: std({ vertexColors: true, emissive: 0xff2008, emissiveIntensity: 0, roughness: 0.75, side: THREE.DoubleSide }),
     bone: std({ color: 0x2a211e, roughness: 0.42 }),    // horns, claws, hooves: near-black horn
-    tooth: std({ color: 0xd8c8a4, roughness: 0.5 }),
     eye: new THREE.MeshBasicMaterial({ color: 0xffc23a }),
     fire: new THREE.MeshBasicMaterial({ color: 0xffa020, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false })
   };
@@ -55,15 +54,18 @@ function facets(tris, shade) {
   return g;
 }
 
+// Triangle turned so that it faces away from point o.
+function outward([a, b, c], o) {
+  const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+  const out = (uy * vz - uz * vy) * ((a[0] + b[0] + c[0]) / 3 - o[0]) + (uz * vx - ux * vz) * ((a[1] + b[1] + c[1]) / 3 - o[1]) + (ux * vy - uy * vx) * ((a[2] + b[2] + c[2]) / 3 - o[2]);
+  return out >= 0 ? [a, b, c] : [a, c, b];
+}
+
 // Skin over a stack of rings (arrays of points, equal length) with centres; every other ring is
 // turned by half a step. Triangles are oriented away from the centre line.
 function skinRings(rings, centres) {
   const tris = [], n = rings[0].length;
-  const add = (a, b, c, o) => {
-    const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-    const out = (uy * vz - uz * vy) * ((a[0] + b[0] + c[0]) / 3 - o[0]) + (uz * vx - ux * vz) * ((a[1] + b[1] + c[1]) / 3 - o[1]) + (ux * vy - uy * vx) * ((a[2] + b[2] + c[2]) / 3 - o[2]);
-    tris.push(out >= 0 ? [a, b, c] : [a, c, b]);
-  };
+  const add = (a, b, c, o) => tris.push(outward([a, b, c], o));
   for (let r = 0; r < rings.length - 1; r++) {
     const p = rings[r], q = rings[r + 1], odd = r % 2;
     const mid = centres[r].map((v, k) => (v + centres[r + 1][k]) / 2);
@@ -181,12 +183,27 @@ export class ImpRig {
     mesh(j.neck, loft([[-0.04, 0.095, 0.095], [0.05, 0.075, 0.08, 0.01], [0.13, 0.07, 0.075, 0.02]], 7, () => 0.5), skin);
     j.head = joint(j.neck, 0, 0.1, 0.03, -0.06);
     j.head.scale.setScalar(1.12);
-    mesh(j.head, loft([[0.0, 0.05, 0.06, 0.06], [0.055, 0.08, 0.1, 0.035], [0.11, 0.1, 0.11, 0.02], [0.17, 0.098, 0.108, 0.005], [0.225, 0.068, 0.075, -0.005], [0.25, 0.03, 0.03, -0.01]], 8, (x, y, z) => 0.55 + z * 1.6), skin);
-    mesh(j.head, tube([[0, 0.135, 0.12], [0, 0.085, 0.142], [0, 0.05, 0.146], [0, 0.03, 0.12]], [0.014, 0.018, 0.022, 0.012], 5, muscle), skin);   // nose
+    // face: one flat mask with shallow eye sockets; no brows, nose or mouth. Left half listed, the right one is mirrored.
+    const top = [0, 0.25, -0.01], sideT = [0.082, 0.19, -0.05], backT = [0, 0.2, -0.095], back = [0.068, 0.07, -0.08], backC = [0, 0.07, -0.1];
+    const foreI = [0.036, 0.208, 0.09], foreO = [0.074, 0.2, 0.056], temple = [0.099, 0.105, 0], cheek = [0.09, 0.066, 0.06], jawO = [0.068, 0.016, -0.005];
+    const front = [0.054, 0.05, 0.106], chin = [0.027, -0.05, 0.094], chinO = [0.044, -0.03, 0.07], throat = [0, -0.02, 0];
+    const eyeA = [0.024, 0.14, 0.111], eyeB = [0.09, 0.147, 0.07], eyeC = [0.09, 0.108, 0.07], eyeD = [0.028, 0.102, 0.112], socket = [0.058, 0.124, 0.08];
+    const flip = ([x, y, z]) => [-x, y, z];
+    const mirrored = half => half.flatMap(t => [t, t.map(flip)]).map(t => outward(t, [0, 0.08, 0]));
+    const panel = (...pts) => pts.slice(1).flatMap((q, n) => [[pts[n], flip(pts[n]), q], [flip(pts[n]), q, flip(q)]]).map(t => outward(t, [0, 0.08, 0]));   // flat strip across the middle
+    mesh(j.head, facets([
+      ...panel(foreI, eyeA, eyeD, front, chin), outward([top, foreI, flip(foreI)], [0, 0.08, 0]), outward([throat, chin, flip(chin)], [0, 0.08, 0]),
+      ...mirrored([
+        [top, foreI, foreO], [top, foreO, sideT], [top, sideT, backT],
+        [foreI, foreO, eyeA], [foreO, eyeB, eyeA], [foreO, sideT, eyeB], [eyeB, sideT, temple], [eyeB, temple, eyeC], [eyeC, temple, cheek],
+        [eyeD, eyeC, cheek], [eyeD, cheek, front], [front, cheek, chinO], [front, chinO, chin], [cheek, jawO, chinO], [temple, jawO, cheek],
+        [jawO, throat, chinO], [chinO, throat, chin],
+        [temple, sideT, back], [sideT, backT, back], [backT, back, backC], [temple, back, jawO], [jawO, back, backC], [jawO, backC, throat]
+      ])
+    ], (x, y, z) => 0.5 + Math.min(z, 0.08) * 2.2), skin);
+    mesh(j.head, facets(mirrored([[eyeA, eyeB, socket], [eyeB, eyeC, socket], [eyeC, eyeD, socket], [eyeD, eyeA, socket]]), () => 0.38), skin);   // eye sockets
     for (const sx of [-1, 1]) {
-      mesh(j.head, tube([[sx * 0.004, 0.118, 0.142], [sx * 0.05, 0.145, 0.122], [sx * 0.1, 0.175, 0.06]], [0.017, 0.024, 0.012], 5, () => 0.3), skin); // angry brow
-      mesh(j.head, blob(0.02, 1.35, 0.55, 0.6), m.eye, sx * 0.046, 0.108, 0.113, 0, sx * 0.45, sx * 0.4);
-      mesh(j.head, tube([[sx * 0.088, 0.105, 0.03], [sx * 0.07, 0.078, 0.09], [sx * 0.03, 0.04, 0.115]], [0.016, 0.024, 0.008], 5, muscle), skin);     // cheek bones
+      mesh(j.head, blob(0.016, 1.5, 0.36, 0.5), m.eye, sx * 0.057, 0.123, 0.086, 0, sx * 0.55, sx * 0.14);   // narrow eyes
       const ear = mesh(j.head, facets([   // pointed ear, a flat pyramid
         [[0, 0.04, 0], [0.16, 0.075, -0.05], [0, 0, 0.03]], [[0, 0, 0.03], [0.16, 0.075, -0.05], [0, -0.035, 0]],
         [[0, -0.035, 0], [0.16, 0.075, -0.05], [0, 0, -0.03]], [[0, 0, -0.03], [0.16, 0.075, -0.05], [0, 0.04, 0]]
@@ -195,13 +212,7 @@ export class ImpRig {
       // horns: out, up and back in
       mesh(j.head, tube([[sx * 0.05, 0.19, 0.02], [sx * 0.115, 0.235, 0.02], [sx * 0.18, 0.29, 0.01], [sx * 0.2, 0.36, 0.015], [sx * 0.18, 0.425, 0.035], [sx * 0.135, 0.475, 0.06]],
         [0.042, 0.042, 0.036, 0.028, 0.017, 0.001], 6), bone);
-      mesh(j.head, spike(0.009, 0.04, 4), m.tooth, sx * 0.03, 0.012, 0.112, Math.PI);          // fangs
     }
-    // wedge of a jaw with a short chin horn
-    j.jaw = joint(j.head, 0, 0.02, 0.0, 0.05);
-    mesh(j.jaw, loft([[-0.075, 0.02, 0.022, 0.1], [-0.045, 0.045, 0.05, 0.075], [0.0, 0.062, 0.07, 0.045]], 7, () => 0.45), skin);
-    mesh(j.jaw, spike(0.014, 0.05, 4), bone, 0, -0.065, 0.112, 2.8);
-    for (const sx of [-1, 1]) mesh(j.jaw, spike(0.007, 0.032, 4), m.tooth, sx * 0.02, -0.012, 0.108);
 
     // arms: big shoulders and forearms, blackening towards the claws
     for (const [side, sx] of [['L', 1], ['R', -1]]) {
@@ -337,7 +348,6 @@ export class ImpRig {
     j.chest.rotation.x += breath * 0.03 * idle;
     j.head.rotation.y += Math.sin(t * 0.7) * 0.35 * idle;
     j.head.rotation.x += Math.sin(t * 1.3) * 0.05;
-    j.jaw.rotation.x += (0.05 + Math.max(0, Math.sin(t * 0.9)) * 0.12) * idle;
     j.upperArmL.rotation.z += Math.sin(t * 1.1) * 0.05 * idle;
     j.upperArmR.rotation.z -= Math.sin(t * 1.2 + 1) * 0.05 * idle;
 
@@ -352,7 +362,6 @@ export class ImpRig {
       j.forearmR.rotation.x -= up * 0.6;
       j.chest.rotation.y += up * 0.35 - fwd * 0.45;
       j.spine.rotation.x -= up * 0.2 - fwd * 0.25;
-      j.jaw.rotation.x += 0.35 * Math.max(up, fwd);
       this.handFire.visible = a < 0.47;
       this.handFire.scale.setScalar(0.6 + up * 0.8 + Math.sin(t * 40) * 0.1);
     }
@@ -376,7 +385,6 @@ export class ImpRig {
         j['forearm' + side].rotation.x -= raise * 0.6;
       }
       j.spine.rotation.x += slash * 0.25;
-      j.jaw.rotation.x += 0.4 * (raise + slash);
     }
 
     // --- flinch when hit ---
@@ -386,7 +394,6 @@ export class ImpRig {
       j.head.rotation.x -= k * 0.35;
       j.upperArmL.rotation.x += k * 0.5;
       j.upperArmR.rotation.x += k * 0.5;
-      j.jaw.rotation.x += k * 0.4;
     }
     this.m.skin.emissiveIntensity = this.m.membrane.emissiveIntensity = s.deadT < 0 && s.painT > 0 ? HIT_GLOW * s.painT : 0;
     this.m.eye.color.setHex(s.deadT >= 0 ? 0x2a1608 : 0xffc23a);
@@ -405,7 +412,7 @@ export class ImpRig {
       for (const [side, sx] of [['L', 1], ['R', -1]]) {   // wings spread flat under the body
         j['wing' + side].rotation.y -= sx * d * 0.62; j['wingTip' + side].rotation.y -= d * 0.25;
       }
-      j.head.rotation.x -= d * 0.5; j.jaw.rotation.x += d * 0.5;
+      j.head.rotation.x -= d * 0.5;
     } else {
       this.body.rotation.x = 0;
       this.body.position.y = this.baseY;
