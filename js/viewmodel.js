@@ -254,7 +254,9 @@ export class ViewModel {
       gun.flashes = this._makeFlashes(gun.group, [p.muzzle]);
       gun.mixer = p.mixer;
       gun.fire = p.fire;
-      gun.reload = p.reload;
+      gun.slide = p.slide;
+      gun.magazine = p.magazine;
+      if (p.magazine) gun.group.add(p.magazine.loose);
     }).catch(err => console.error('Pistol model failed to load', err));
 
     this.sway = new THREE.Vector2();
@@ -268,6 +270,10 @@ export class ViewModel {
     this.shells = [];
     this.ejectPending = 0;   // shells to throw out once the barrels are open
     this._q = new THREE.Quaternion();
+
+    this.droppedMags = [];   // empty pistol magazines on their way down: { mesh, axis, slid, speed, vel, spin, life }
+    this.dip = 0;            // 0..1, how far the gun is in its reload pose
+    this.lastReload = 0;     // reload progress on the previous frame, to catch the moments in between
   }
 
   _addGun(group, cfg, muzzles) {
@@ -304,6 +310,7 @@ export class ViewModel {
 
     // only the gun in hand is visible
     const gun = this.guns[weapon.current];
+    if (gun !== this.active) this.dip = this.lastReload = 0;
     this.active = gun;
     for (const g of Object.values(this.guns)) g.group.visible = g === gun;
     if (gun.mixer) gun.mixer.update(dt);
@@ -313,12 +320,10 @@ export class ViewModel {
       animateRailgun(gun.group, dt, this.time, charge);
     }
 
-    // reload: the gun moves into its reload pose (VIEWMODEL.*.reloadPose) and back; the pistol also plays its
-    // own magazine animation, stretched over the reload time
+    // reload: the gun moves into its reload pose (VIEWMODEL.*.reloadPose) and back
     if (weapon.justReloaded) {
       weapon.justReloaded = false;
       if (gun.cfg.breakAngle) this.ejectPending = weapon.reloadSpent;
-      if (gun.reload) { gun.reload.timeScale = gun.reload.getClip().duration / (weapon.stats.reloadTime * 0.8); gun.reload.reset().play(); }
     }
 
     // recoil spring: a shot injects velocity, the spring pulls back to rest
@@ -328,6 +333,7 @@ export class ViewModel {
       // the pistol's own animation: slide back and trigger; sped up to fit between shots
       if (gun.fire) { gun.fire.timeScale = Math.max(1, gun.fire.getClip().duration / weapon.stats.cooldown); gun.fire.reset().play(); }
     }
+    this._updatePistol(dt, weapon);
     const k = 160, damp = 16;
     this.kickVel += (-k * this.kick - damp * this.kickVel) * dt;
     this.kick += this.kickVel * dt;
@@ -345,8 +351,9 @@ export class ViewModel {
     // switching: the gun drops down and tilts away, eased so it starts and stops softly
     const h = weapon.holster, drop = h * h * (3 - 2 * h);
     const rl = weapon.reloadProgress;
-    // break-action: snap into the pose, hold it while loading, come back at the end; others ease in and out
-    const dip = rl <= 0 ? 0 : gun.cfg.breakAngle ? holdCurve(rl, ...gun.cfg.poseTiming) : Math.sin(Math.PI * Math.min(1, rl * 1.15));
+    // snap into the pose, hold it while loading, come back at the end; a cancelled reload eases out of it
+    this.dip = rl > 0 && gun.cfg.poseTiming ? holdCurve(rl, ...gun.cfg.poseTiming) : this.dip * Math.exp(-dt * 18);
+    const dip = this.dip;
     const [rx, ry, rz, ra, rb, rc] = gun.cfg.reloadPose || [0, 0, 0, 0, 0, 0];   // offset and turn at the height of a reload
     this.root.position.set(px + bx - this.sway.x * 0.6 + dip * rx, py + by + land + this.sway.y * 0.4 - this.kick * 0.02 - drop * 0.3 + dip * ry, pz + this.kick * 0.09 + dip * rz);
     this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7 + dip * ra + (gun.cfg.pitch || 0), gun.cfg.yaw + this.sway.x + dip * rb, -this.sway.x * 0.8 + dip * rc);
@@ -370,6 +377,81 @@ export class ViewModel {
     }
     this.flashLight.intensity = flashing ? 3 * Math.PI : 0;
     if (flashing) this.flashLight.position.set(this.root.position.x, this.root.position.y + 0.05, this.root.position.z - 0.5);
+  }
+
+  // Pistol reload, driven by the reload progress (VIEWMODEL.pistol.magazineTiming): the old magazine
+  // falls out of the grip, a fresh one comes up from below, lines up and is pushed home. An empty gun
+  // stands with its slide locked back until the new magazine is in.
+  _updatePistol(dt, weapon) {
+    const gun = this.guns.pistol, { slide, magazine: mag, cfg } = gun, t = cfg.magazineTiming;
+    this._updateDroppedMags(dt);
+    if (weapon.current !== 'pistol') return;
+    const rl = weapon.reloadProgress, was = this.lastReload;
+    this.lastReload = rl;
+    const passed = at => was < at && rl >= at;
+
+    if (mag) {
+      if (passed(t.drop)) this._dropMagazine(gun);
+      if (passed(t.seated)) this.kickVel += cfg.seatKick;   // the slap that seats it
+      // a reload cancelled by switching guns: whatever was missing stays missing until the gun is out of sight
+      if (rl > 0 || !weapon.next) {
+        mag.inGun.visible = rl <= 0 || rl < t.drop || rl >= t.seated;
+        mag.loose.visible = rl >= t.enter && rl < t.seated;
+      }
+      if (mag.loose.visible) {
+        const come = THREE.MathUtils.smoothstep(rl, t.enter, t.aligned);          // up to the mouth of the grip...
+        const push = Math.pow(THREE.MathUtils.clamp((rl - t.aligned) / (t.seated - t.aligned), 0, 1), 1.6);   // ...and in, faster and faster
+        const away = 1 - come;
+        mag.loose.position.copy(mag.rest).addScaledVector(mag.axis, mag.length * (1.05 * (1 - push) + 1.6 * away));
+        mag.loose.position.x -= 0.05 * away;
+        mag.loose.rotation.set(0.5 * away, 0, -0.5 * away);
+      }
+    }
+
+    if (slide) {
+      const empty = weapon.mags.pistol === 0;
+      if (empty && passed(t.slide)) this.kickVel += cfg.slideKick;
+      const forward = rl > 0 ? THREE.MathUtils.clamp((rl - t.slide) / 0.02, 0, 1) : 0;   // snaps shut in ~40 ms
+      // the last shot's own animation takes the slide back; from its peak on it stays there
+      const firing = gun.fire && gun.fire.isRunning();
+      if (empty && !(firing && gun.fire.time < slide.backTime)) slide.bone.position.lerpVectors(slide.back, slide.rest, forward);
+      else if (!firing) slide.bone.position.copy(slide.rest);
+    }
+  }
+
+  // Lets go of the magazine in the grip: from here on it lives in the viewmodel scene, on its own.
+  _dropMagazine(gun) {
+    const { loose, rest, axis, length } = gun.magazine;
+    this.root.updateMatrixWorld(true);
+    const mesh = loose.clone();
+    mesh.visible = true;
+    mesh.position.copy(rest).applyMatrix4(gun.group.matrixWorld);
+    gun.group.getWorldQuaternion(mesh.quaternion);
+    this.scene.add(mesh);
+    this.droppedMags.push({
+      mesh, length, slid: 0, speed: 0.1, life: 1.5,
+      axis: axis.clone().transformDirection(gun.group.matrixWorld),
+      vel: new THREE.Vector3(),
+      spin: new THREE.Vector3(2.5 + Math.random() * 2, (Math.random() - 0.5) * 3, 2 + Math.random() * 2)   // lazy tumble
+    });
+  }
+
+  _updateDroppedMags(dt) {
+    for (let i = this.droppedMags.length - 1; i >= 0; i--) {
+      const m = this.droppedMags[i], p = m.mesh.position;
+      if (m.slid < m.length) {   // still inside the grip: slides along it, held back by friction
+        m.speed += 3 * dt;
+        m.slid += m.speed * dt;
+        p.addScaledVector(m.axis, m.speed * dt);
+        m.vel.copy(m.axis).multiplyScalar(m.speed);
+      } else {                   // clear of it: free fall
+        m.vel.y -= 9.8 * dt;
+        p.addScaledVector(m.vel, dt);
+        m.mesh.rotation.x += m.spin.x * dt; m.mesh.rotation.y += m.spin.y * dt; m.mesh.rotation.z += m.spin.z * dt;
+      }
+      m.life -= dt;
+      if (m.life <= 0 || p.y < -1) { this.scene.remove(m.mesh); this.droppedMags.splice(i, 1); }
+    }
   }
 
   // The ejectors throw the spent shells out of the open chambers. Most of them arc up and across

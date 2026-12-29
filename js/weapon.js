@@ -63,7 +63,7 @@ export class Weapon {
     this.reloadTimer = w.reloadTime;
     this.reloadSpent = w.magazine - this.mags[this.current];
     this.justReloaded = true;
-    if (w.reloadSound) this.reloadVoice = sfx[w.reloadSound](); else sfx.reloadStart();
+    if (w.reloadSound) this.reloadVoice = sfx[w.reloadSound](); else if (!w.reloadCues) sfx.reloadStart();
   }
 
   get stats() { return WEAPONS[this.current]; }
@@ -99,14 +99,19 @@ export class Weapon {
     }
     if (!active) return;
     if (this.reloading) {
+      const before = this.reloadProgress;
       this.reloadTimer -= dt;
+      const now = 1 - this.reloadTimer / this.stats.reloadTime;
+      for (const [at, sound, emptyOnly] of this.stats.reloadCues || []) {
+        if (before < at && now >= at && !(emptyOnly && this.mags[this.current] > 0)) sfx[sound]();
+      }
       if (this.reloadTimer <= 0) {   // done: fill the magazine from the reserve
         this.reloadTimer = 0;
         const take = Math.min(this.stats.magazine - this.mags[this.current], player.ammo);
         this.mags[this.current] += take;
         player.ammo -= take;
         this.reloadVoice = null;   // played to its end
-        if (!this.stats.reloadSound) sfx.reloadEnd();
+        if (!this.stats.reloadSound && !this.stats.reloadCues) sfx.reloadEnd();
       }
     } else if (this.loaded === 0 && this.cooldown <= 0 && this.switchTimer <= 0 && player.alive) {
       this.reload(player);   // magazine ran dry: reload by itself once the last shot is done

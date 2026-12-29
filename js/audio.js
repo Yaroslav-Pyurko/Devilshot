@@ -302,6 +302,20 @@ function noise(dur, freq, vol) {
   src.start();
 }
 
+// Short mechanical click: a burst of noise ringing around one frequency, `delay` seconds from now.
+function click(freq, dur, vol, delay = 0) {
+  if (!ctx) return;
+  const t = ctx.currentTime + delay, src = ctx.createBufferSource();
+  src.buffer = noiseBank(ctx).white;
+  const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.5;
+  f.frequency.value = freq * (0.95 + Math.random() * 0.1);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(vol * 2, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  src.connect(f).connect(g).connect(ctx.destination);
+  src.start(t, Math.random() * 3, dur);
+}
+
 function tone(f1, f2, dur, type, vol) {
   if (!ctx) return;
   const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
@@ -324,6 +338,12 @@ export const sfx = {
   empty: () => tone(900, 700, 0.04, 'square', 0.05),
   reloadStart: () => { tone(420, 260, 0.06, 'square', 0.07); noise(0.05, 2500, 0.12); },                 // magazine out / gun broken open
   reloadEnd: () => { tone(260, 520, 0.05, 'square', 0.08); setTimeout(() => noise(0.04, 3000, 0.16), 70); },  // in, and the click
+  // pistol reload, one sound per moment (WEAPONS.pistol.reloadCues)
+  magOut: () => { click(3200, 0.02, 0.35); click(1500, 0.09, 0.14, 0.03); },                               // catch, then the magazine sliding out
+  magFloor: () => { for (const [d, v] of [[0, 0.16], [0.09, 0.09], [0.15, 0.05]]) { click(2100, 0.05, v, d); click(900, 0.06, v, d); } },   // clatters on the ground
+  magTouch: () => click(1800, 0.05, 0.14),                                                                 // finds the mouth of the grip
+  magIn: () => { click(700, 0.05, 0.5); click(2600, 0.025, 0.4, 0.02); },                                  // slapped home, latched
+  slideForward: () => { click(2400, 0.03, 0.35); click(1000, 0.07, 0.5, 0.025); click(4200, 0.03, 0.2, 0.03); },   // runs forward and slams shut
   fireball: (v = 1) => tone(320, 90, 0.45, 'sawtooth', 0.12 * v),
   explode: (v = 1) => noise(0.35, 500, 0.3 * v),
   enemyPain: () => tone(520, 170, 0.18, 'sawtooth', 0.12),
