@@ -32,6 +32,8 @@ export class Weapon {
     this.next = null;              // weapon being switched to
     this.switchTimer = 0;          // counts down through a switch: first half lowers, second half raises
     this.cooldown = 0;
+    this.aim = 0;            // 0 = from the hip, 1 = looking through the sights
+    this.stopAiming();
     this.flash = 0;   // seconds the muzzle flash stays visible
     this.recoil = 0;  // 0..1, opens the crosshair
     this.justFired = false; // consumed by the viewmodel to start its recoil animation
@@ -54,6 +56,34 @@ export class Weapon {
   get reloadProgress() { return this.reloading ? 1 - this.reloadTimer / this.stats.reloadTime : 0; }
   // rounds left in the magazine of the gun in hand (null for guns without one)
   get loaded() { return this.stats.magazine ? this.mags[this.current] : null; }
+
+  // Aiming, PUBG style: a short press of the right button toggles it, a longer one aims while held.
+  // A reload lowers the sights for its duration; switching guns or pausing the game ends aiming.
+  pressAim() {
+    if (!this.stats.zoom || this.switchTimer > 0) return;
+    this.aimWasOn = this.aiming;
+    this.aiming = true;
+    this.aimHeld = 0;   // seconds the button is down, null = released
+  }
+
+  releaseAim() {
+    if (this.aimHeld === null) return;
+    if (this.aimWasOn || this.aimHeld > WEAPON.aimTapTime) this.aiming = false;
+    this.aimHeld = null;
+  }
+
+  stopAiming() { this.aiming = false; this.aimWasOn = false; this.aimHeld = null; }
+
+  // `aim` with a soft start and stop, and the magnification it gives right now
+  get aimEase() { return this.aim * this.aim * (3 - 2 * this.aim); }
+  get zoom() { return 1 + ((this.stats.zoom || 1) - 1) * this.aimEase; }
+
+  _updateAim(dt, player) {
+    if (this.aimHeld !== null) this.aimHeld += dt;
+    const up = this.aiming && !this.reloading && this.switchTimer <= 0 && player.alive;
+    const step = dt / WEAPON.aimTime;
+    this.aim = up ? Math.min(1, this.aim + step) : Math.max(0, this.aim - step);
+  }
 
   // Start reloading the gun in hand, if it has a magazine that is not full and there is ammo left.
   reload(player) {
@@ -80,6 +110,7 @@ export class Weapon {
     if (this.next) { this.next = name; return; }          // already lowering: just change the target
     this.reloadTimer = 0;                                    // switching away cancels a reload
     this._stopReloadSound();
+    this.stopAiming();
     // start lowering from wherever the gun is now (it may still be coming up from a previous switch)
     this.switchTimer = WEAPON.switchTime - this.holster * WEAPON.switchTime / 2;
     this.next = name;
@@ -94,10 +125,11 @@ export class Weapon {
     if (this.switchTimer > 0) {
       this.switchTimer -= dt;
       // halfway the old gun is out of sight: swap to the new one, which then comes up
-      if (this.next && this.switchTimer <= WEAPON.switchTime / 2) { this.current = this.next; this.next = null; }
+      if (this.next && this.switchTimer <= WEAPON.switchTime / 2) { this.current = this.next; this.next = null; this.aim = 0; }
       if (this.switchTimer < 0) this.switchTimer = 0;
     }
     if (!active) return;
+    this._updateAim(dt, player);
     if (this.reloading) {
       const before = this.reloadProgress;
       this.reloadTimer -= dt;

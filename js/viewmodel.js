@@ -216,6 +216,14 @@ function holdCurve(t, rise, fallStart, fallEnd) {
   return ss(t / rise) * (1 - ss((t - fallStart) / (fallEnd - fallStart)));
 }
 
+// Position and pitch of a gun that put its sights on the view axis (the camera sits at the origin and
+// looks down -Z): the front sight right behind the rear one, the rear one `distance` from the eye.
+function sightPose({ rear, front }, distance) {
+  const pitch = -Math.atan2(front.y - rear.y, rear.z - front.z);
+  const p = rear.clone().applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
+  return { x: -p.x, y: -p.y, z: -distance - p.z, pitch };
+}
+
 // ---------- viewmodel controller ----------
 
 export class ViewModel {
@@ -255,6 +263,8 @@ export class ViewModel {
       gun.mixer = p.mixer;
       gun.fire = p.fire;
       gun.slide = p.slide;
+      gun.frame = p.frame;
+      gun.aimPose = sightPose(p.sights, gun.cfg.aim.distance);
       gun.magazine = p.magazine;
       if (p.magazine) gun.group.add(p.magazine.loose);
     }).catch(err => console.error('Pistol model failed to load', err));
@@ -355,8 +365,21 @@ export class ViewModel {
     this.dip = rl > 0 && gun.cfg.poseTiming ? holdCurve(rl, ...gun.cfg.poseTiming) : this.dip * Math.exp(-dt * 18);
     const dip = this.dip;
     const [rx, ry, rz, ra, rb, rc] = gun.cfg.reloadPose || [0, 0, 0, 0, 0, 0];   // offset and turn at the height of a reload
-    this.root.position.set(px + bx - this.sway.x * 0.6 + dip * rx, py + by + land + this.sway.y * 0.4 - this.kick * 0.02 - drop * 0.3 + dip * ry, pz + this.kick * 0.09 + dip * rz);
-    this.root.rotation.set(this.sway.y * 0.5 + this.kick * 0.35 - drop * 0.7 + dip * ra + (gun.cfg.pitch || 0), gun.cfg.yaw + this.sway.x + dip * rb, -this.sway.x * 0.8 + dip * rc);
+    // aiming: the gun slides from the hip pose to where its sights sit on the line of sight, and steadies
+    const aim = gun.aimPose ? weapon.aimEase : 0;
+    const steady = aim ? THREE.MathUtils.lerp(1, gun.cfg.aim.steady, aim) : 1;
+    const kick = aim ? this.kick * THREE.MathUtils.lerp(1, gun.cfg.aim.recoil, aim) : this.kick;
+    const sx = this.sway.x * steady, sy = this.sway.y * steady;
+    const pose = gun.aimPose || { x: 0, y: 0, z: 0, pitch: 0 };
+    const mix = (hip, aimed) => hip + (aimed - hip) * aim;
+    this.root.position.set(
+      mix(px, pose.x) + bx * steady - sx * 0.6 + dip * rx,
+      mix(py, pose.y) + (by + land) * steady + sy * 0.4 - kick * 0.02 - drop * 0.3 + dip * ry,
+      mix(pz, pose.z) + kick * 0.09 + dip * rz);
+    this.root.rotation.set(
+      mix(gun.cfg.pitch || 0, pose.pitch) + sy * 0.5 + kick * 0.35 - drop * 0.7 + dip * ra,
+      mix(gun.cfg.yaw, 0) + sx + dip * rb,
+      -sx * 0.8 + dip * rc);
 
     // the barrels swing down on the hinge (they close a little before the gun comes back up)
     const barrels = gun.group.userData.barrels;
@@ -365,6 +388,13 @@ export class ViewModel {
     if (this.ejectPending && rl >= gun.cfg.ejectAt) { this._ejectShells(gun, this.ejectPending); this.ejectPending = 0; }
     this._updateShells(dt);
 
+    // the muzzle flip inside the Fire animation is damped by the same amount as the kick
+    if (aim && gun.frame && gun.fire && gun.fire.isRunning()) {
+      const { bone, position, quaternion } = gun.frame, still = aim * (1 - gun.cfg.aim.recoil);
+      bone.position.lerp(position, still);
+      bone.quaternion.slerp(quaternion, still);
+    }
+
     // muzzle flash
     const flashing = weapon.flash > 0;
     const oneBarrel = weapon.stats.barrels === gun.flashes.length;   // only the barrel that fired flashes
@@ -372,7 +402,7 @@ export class ViewModel {
       f.visible = flashing && (!oneBarrel || weapon.lastBarrel < 0 || i === weapon.lastBarrel);
       if (flashing) {
         f.material.rotation = Math.random() * Math.PI * 2;
-        f.scale.setScalar((0.09 + Math.random() * 0.05) * gun.cfg.flashSize);
+        f.scale.setScalar((0.09 + Math.random() * 0.05) * gun.cfg.flashSize * (aim ? THREE.MathUtils.lerp(1, gun.cfg.aim.flash, aim) : 1));
       }
     }
     this.flashLight.intensity = flashing ? 3 * Math.PI : 0;

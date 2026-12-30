@@ -36,7 +36,7 @@ export class Hud {
   }
 
   update(dt, player, weapon, enemy, camera) {
-    this._drawCrosshair(weapon.recoil);
+    this._drawCrosshair(weapon.recoil, 1 - weapon.aimEase);   // the gun's own sights replace it
     if (camera) this._drawDamage(dt, camera);
     this.els.flash.style.opacity = (player.hurtFlash * 0.9).toFixed(2);
 
@@ -85,10 +85,12 @@ export class Hud {
   }
 
   // Four short lines with a centre gap that opens up briefly after each shot, plus a centre dot.
-  _drawCrosshair(recoil) {
+  _drawCrosshair(recoil, opacity = 1) {
     const g = this.ctx, d = this.dpr;
     const w = this.canvas.width, h = this.canvas.height, cx = w / 2, cy = h / 2;
     g.clearRect(0, 0, w, h);
+    if (opacity <= 0) return;
+    g.globalAlpha = opacity;
     const gap = (HUD.crosshairGap + recoil * HUD.recoilSpread) * d, len = HUD.crosshairLength * d;
     g.lineCap = 'round';
     for (const [stroke, width] of [['rgba(0,0,0,0.6)', 4 * d], ['#ffe2a8', 2 * d]]) {
@@ -107,5 +109,6 @@ export class Hud {
       g.fillStyle = '#ffe2a8';
       g.beginPath(); g.arc(cx, cy, 1.6 * d, 0, Math.PI * 2); g.fill();
     }
+    g.globalAlpha = 1;
   }
 }

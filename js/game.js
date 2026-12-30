@@ -91,9 +91,14 @@ export class Game {
       else this._pause('dead');
     };
     input.onPauseRequested = () => this._pause('pause');
-    input.onLook = (dx, dy) => player.look(dx, dy);
+    // zoomed in, the mouse turns slower by the same factor: the picture moves at the usual pace
+    input.onLook = (dx, dy) => player.look(dx / this.weapon.zoom, dy / this.weapon.zoom);
     input.onFirePressed = () => this.weapon.tryFire(player, this._targets());
-    input.onAltFirePressed = () => this.weapon.tryFire(player, this._targets(), true);   // shotgun: both barrels
+    input.onAltFirePressed = () => {
+      if (this.weapon.stats.zoom) this.weapon.pressAim();       // pistol: look through the sights
+      else this.weapon.tryFire(player, this._targets(), true);   // shotgun: both barrels
+    };
+    input.onAltFireReleased = () => this.weapon.releaseAim();
 
     player.onDeath = () => {
       this._pause('dead');
@@ -114,7 +119,7 @@ export class Game {
   _setPlaying(on) {
     this.playing = on;
     this.input.enabled = on;
-    if (!on) this.input.releaseAll();
+    if (!on) { this.input.releaseAll(); this.weapon.stopAiming(); }
   }
 
   _pause(kind) {
@@ -199,6 +204,7 @@ export class Game {
     const headBob = reduceMotion || !p.ground ? 0 : Math.sin(p.viewBob(alpha)) * PLAYER.headBob * speedK;
     p.viewPosition(this.camera.position, alpha).y += headBob;
     this.camera.rotation.set(p.pitch, p.yaw, 0);
+    if (this.camera.zoom !== this.weapon.zoom) { this.camera.zoom = this.weapon.zoom; this.camera.updateProjectionMatrix(); }
     // entities between ticks; short-lived visual effects simply run on frame time (frozen while paused)
     for (const e of this.enemies) e.render(dt, alpha);
     this.fireballs.render(alpha);

@@ -8,6 +8,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const URL = 'assets/models/pistol.glb';
 const MODEL_LENGTH = 9.73;                         // muzzle to back of the grip, in model units
+// iron sights of the 0.21 m gun, metres from its middle: top of the rear notch's ears and top of the front blade
+const SIGHTS = { length: 0.21, rear: new THREE.Vector3(0, 0.068, 0.0669), front: new THREE.Vector3(0, 0.0666, -0.0891) };
+const FRONT_SIGHT_TINT = [0.05, 2.6, 0.15];   // the front blade glows green (over 1 on purpose: the metal under it is dark)
 const MUZZLE = new THREE.Vector3(4.95, 2.42, 0);   // muzzle point in model space (barrel points +X)
 
 // The model ships with flat Phong-style colours; give them proper metal / wood looks.
@@ -22,8 +25,9 @@ const LOOKS = {
 /**
  * @param {THREE.Texture} envMap  reflections shared with the rest of the viewmodel
  * @param {number} length         pistol length in metres
- * @returns {Promise<{ object: THREE.Object3D, mixer: THREE.AnimationMixer, fire: THREE.AnimationAction, magazine: object, slide: object, muzzle: THREE.Vector3 }>}
- *   magazine: { inGun, loose, rest, axis, length }, see bakeMagazine(); slide: { bone, rest, back, backTime } or null
+ * @returns {Promise<{ object: THREE.Object3D, mixer: THREE.AnimationMixer, fire: THREE.AnimationAction, magazine: object, slide: object, frame: object, muzzle: THREE.Vector3, sights: { rear: THREE.Vector3, front: THREE.Vector3 } }>}
+ *   magazine: { inGun, loose, rest, axis, length }, see bakeMagazine(); slide: { bone, rest, back, backTime } or null;
+ *   frame: { bone, position, quaternion } of the whole gun at rest
  */
 export function loadPistol(envMap, length) {
   return new Promise((resolve, reject) => {
@@ -37,6 +41,9 @@ export function loadPistol(envMap, length) {
       model.position.sub(centre);
       model.updateMatrix();
 
+      const k = length / SIGHTS.length;
+      const sights = { rear: SIGHTS.rear.clone().multiplyScalar(k), front: SIGHTS.front.clone().multiplyScalar(k) };
+
       model.traverse(o => {
         if (!o.isMesh) return;
         o.frustumCulled = false;   // skinned and animated, right in front of the camera: never cull
@@ -47,18 +54,39 @@ export function loadPistol(envMap, length) {
         o.material.needsUpdate = true;
       });
 
+      paintFrontSight(model, sights);
+
       const mixer = new THREE.AnimationMixer(model);
       const clip = gltf.animations.find(a => /Fire$/.test(a.name));
       const fire = clip ? mixer.clipAction(clip) : null;
       if (fire) { fire.setLoop(THREE.LoopOnce, 1); fire.clampWhenFinished = false; }
+      // the bone the whole gun hangs on: the Fire animation flips the muzzle up with it
+      const control = model.getObjectByName('Control');
+      const frame = control && { bone: control, position: control.position.clone(), quaternion: control.quaternion.clone() };
       const slide = clip ? slideTravel(model, clip) : null;
       model.updateMatrixWorld(true);
       const magazine = bakeMagazine(model, gltf.animations.find(a => /Reload$/.test(a.name)));
 
       const muzzle = MUZZLE.clone().applyMatrix4(model.matrix);
       muzzle.z -= 0.015;   // flash just past the barrel tip
-      resolve({ object: model, mixer, fire, magazine, slide, muzzle });
+      resolve({ object: model, mixer, fire, magazine, slide, frame, muzzle, sights });
     }, undefined, reject);
+  });
+}
+
+// Tints the vertices around the top of the front blade, so it stands out against the slide when aiming.
+function paintFrontSight(model, { front }) {
+  model.updateMatrixWorld(true);
+  const v = new THREE.Vector3();
+  model.traverse(o => {
+    if (!o.isMesh || o.material.name !== 'DarkerMetal') return;
+    const n = o.geometry.attributes.position.count, colors = new Float32Array(n * 3).fill(1);
+    for (let i = 0; i < n; i++) {
+      o.getVertexPosition(i, v).applyMatrix4(o.matrixWorld);
+      if (Math.abs(v.x) < 0.0012 && v.y > front.y - 0.0025 && Math.abs(v.z - front.z) < 0.008) colors.set(FRONT_SIGHT_TINT, i * 3);
+    }
+    o.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    o.material.vertexColors = true;
   });
 }
 

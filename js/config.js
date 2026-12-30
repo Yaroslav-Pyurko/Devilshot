@@ -51,7 +51,12 @@ export const VIEWMODEL = {
              // 0..1 of the reload: the old magazine falls out, the new one appears from below, is lined up
              // with the grip, clicks in, and (only if the gun was empty) the locked slide snaps forward
              magazineTiming: { drop: 0.14, enter: 0.28, aligned: 0.56, seated: 0.66, slide: 0.8 },
-             seatKick: 3, slideKick: 2.5 },   // jolts of the gun, in the units of recoilImpulse
+             seatKick: 3, slideKick: 2.5,   // jolts of the gun, in the units of recoilImpulse
+             // aiming (right button): the iron sights line up with the centre of the screen
+             aim: { distance: 0.17,    // eye to rear sight, metres: smaller = bigger gun on screen
+                    steady: 0.15,      // how much of the walk bob, look sway and landing dip is left
+                    recoil: 0.35,      // how much of the recoil kick is left
+                    flash: 0.5 } },    // muzzle flash size, so it does not hide the target
   // railgun: no yaw / pitch on purpose: the barrel stays parallel to the view, so on screen it points
   // straight at the crosshair and the beam continues its axis; the side offset shows the flask
   railgun: { position: [0.21, -0.19, -0.5], yaw: 0, pitch: 0, recoilImpulse: 9, flashSize: 0.8 }   // jar-and-flask model (js/railgunModel.js)
@@ -133,6 +138,8 @@ export const PLAYER = {
 // Shared by all weapons (js/weapon.js). All guns reload from one reserve of ammo (PLAYER.startAmmo).
 export const WEAPON = {
   start: 'shotgun',     // weapon in hand at spawn
+  aimTime: 0.15,        // seconds to bring the sights up to the eye or back down
+  aimTapTime: 0.2,      // right button: a press shorter than this toggles aiming, a longer one aims while held (PUBG)
   switchTime: 0.35,     // seconds to lower one gun and raise the other
   range: 220,
   ammoPerKill: 12,
@@ -147,11 +154,12 @@ export const WEAPON = {
 // semiAuto (one shot per click, holding the button does not repeat), barrels (each shot fires the next
 // barrel; its muzzle flashes alone), reloadSound (a recorded sound as long as reloadTime, in `sfx`;
 // it stops if the reload is cancelled by switching guns), reloadCues (separate sounds instead:
-// [0..1 of the reload, name in `sfx`, true = only when reloading an empty gun]).
+// [0..1 of the reload, name in `sfx`, true = only when reloading an empty gun]), zoom (the right mouse
+// button aims with this magnification).
 // Shotgun: one barrel per click, 9 pellets of buckshot each: 9 x 15 = 135 point-blank, more than the
 // imp's 100 HP. The tight cone keeps most pellets on the imp out to ~10 m, so a right-left pair kills there.
 export const WEAPONS = {
-  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, spread: 0.3, crosshairKick: 0.55, sound: 'shot', light: 0xffc070, magazine: 15, reloadTime: 2, noiseRange: 25,
+  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, zoom: 1.5, spread: 0.3, crosshairKick: 0.55, sound: 'shot', light: 0xffc070, magazine: 15, reloadTime: 2, noiseRange: 25,
              // matched to VIEWMODEL.pistol.magazineTiming; the magazine reaches the floor about half a second after it drops
              reloadCues: [[0.14, 'magOut'], [0.46, 'magFloor'], [0.56, 'magTouch'], [0.66, 'magIn'], [0.8, 'slideForward', true]] },
   shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.1, spread: 2.5, crosshairKick: 1, sound: 'shotgun', light: 0xffc070, magazine: 2, reloadTime: 2.5,

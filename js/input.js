@@ -11,6 +11,7 @@ export class Input {
     this.onLook = () => {};
     this.onFirePressed = () => {};
     this.onAltFirePressed = () => {};   // right mouse button
+    this.onAltFireReleased = () => {};
     this.onLockChange = () => {};
     this.onPauseRequested = () => {};
 
@@ -32,7 +33,10 @@ export class Input {
       if (this.enabled && e.button === 2) this.onAltFirePressed();
     });
     addEventListener('contextmenu', e => { if (this.enabled) e.preventDefault(); });   // RMB is a game button
-    addEventListener('mouseup', e => { if (e.button === 0) this.fireHeld = false; });
+    addEventListener('mouseup', e => { 
+      if (e.button === 0) this.fireHeld = false;
+      if (e.button === 2) this.onAltFireReleased();
+    });
 
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === this.lockTarget;
