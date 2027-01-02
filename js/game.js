@@ -95,7 +95,7 @@ export class Game {
     input.onLook = (dx, dy) => player.look(dx / this.weapon.zoom, dy / this.weapon.zoom);
     input.onFirePressed = () => this.weapon.tryFire(player, this._targets());
     input.onAltFirePressed = () => {
-      if (this.weapon.stats.zoom) this.weapon.pressAim();       // pistol: look through the sights
+      if (this.weapon.stats.zoom) this.weapon.pressAim();       // pistol, railgun: aim
       else this.weapon.tryFire(player, this._targets(), true);   // shotgun: both barrels
     };
     input.onAltFireReleased = () => this.weapon.releaseAim();

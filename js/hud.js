@@ -36,7 +36,8 @@ export class Hud {
   }
 
   update(dt, player, weapon, enemy, camera) {
-    this._drawCrosshair(weapon.recoil, 1 - weapon.aimEase);   // the gun's own sights replace it
+    // iron sights replace the crosshair; a gun that zooms without them keeps it
+    this._drawCrosshair(weapon.recoil, weapon.stats.ironSights ? 1 - weapon.aimEase : 1);
     if (camera) this._drawDamage(dt, camera);
     this.els.flash.style.opacity = (player.hurtFlash * 0.9).toFixed(2);
 

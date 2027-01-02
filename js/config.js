@@ -58,8 +58,10 @@ export const VIEWMODEL = {
                     recoil: 0.35,      // how much of the recoil kick is left
                     flash: 0.5 } },    // muzzle flash size, so it does not hide the target
   // railgun: no yaw / pitch on purpose: the barrel stays parallel to the view, so on screen it points
-  // straight at the crosshair and the beam continues its axis; the side offset shows the flask
-  railgun: { position: [0.21, -0.19, -0.5], yaw: 0, pitch: 0, recoilImpulse: 9, flashSize: 0.8 }   // jar-and-flask model (js/railgunModel.js)
+  // straight at the crosshair and the beam continues its axis; the side offset shows the flask.
+  // It has no iron sights, so aiming only zooms in and steadies it: it stays at the side, with the crosshair on
+  railgun: { position: [0.21, -0.19, -0.5], yaw: 0, pitch: 0, recoilImpulse: 9, flashSize: 0.8,
+             aim: { steady: 0.3, recoil: 0.6, flash: 0.7 } }   // jar-and-flask model (js/railgunModel.js)
 };
 
 // Lava pools in low ground (textures from tools/gen_textures.py lava). The pool radius is found
@@ -155,16 +157,16 @@ export const WEAPON = {
 // barrel; its muzzle flashes alone), reloadSound (a recorded sound as long as reloadTime, in `sfx`;
 // it stops if the reload is cancelled by switching guns), reloadCues (separate sounds instead:
 // [0..1 of the reload, name in `sfx`, true = only when reloading an empty gun]), zoom (the right mouse
-// button aims with this magnification).
+// button aims with this magnification), ironSights (aiming looks through them: the crosshair fades out).
 // Shotgun: one barrel per click, 9 pellets of buckshot each: 9 x 15 = 135 point-blank, more than the
 // imp's 100 HP. The tight cone keeps most pellets on the imp out to ~10 m, so a right-left pair kills there.
 export const WEAPONS = {
-  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, zoom: 1.5, spread: 0.3, crosshairKick: 0.55, sound: 'shot', light: 0xffc070, magazine: 15, reloadTime: 2, noiseRange: 25,
+  pistol:  { key: 'Digit1', pellets: 1, damage: 20, cooldown: 0.28, zoom: 1.5, ironSights: true, spread: 0.3, crosshairKick: 0.55, sound: 'shot', light: 0xffc070, magazine: 15, reloadTime: 2, noiseRange: 25,
              // matched to VIEWMODEL.pistol.magazineTiming; the magazine reaches the floor about half a second after it drops
              reloadCues: [[0.14, 'magOut'], [0.46, 'magFloor'], [0.56, 'magTouch'], [0.66, 'magIn'], [0.8, 'slideForward', true]] },
   shotgun: { key: 'Digit2', pellets: 9, damage: 15, cooldown: 0.1, spread: 2.5, crosshairKick: 1, sound: 'shotgun', light: 0xffc070, magazine: 2, reloadTime: 2.5,
              reloadSound: 'shotgunReload', noiseRange: 45, semiAuto: true, barrels: 2 },
-  railgun: { key: 'Digit3', pellets: 1, damage: 200, cooldown: 1.5, spread: 0, crosshairKick: 1, sound: 'railgun', light: 0x50ff70, beam: true, noiseRange: 45 }
+  railgun: { key: 'Digit3', pellets: 1, damage: 200, cooldown: 1.5, spread: 0, crosshairKick: 1, zoom: 2, sound: 'railgun', light: 0x50ff70, beam: true, noiseRange: 45 }
 };
 
 // Railgun trail (js/beams.js)

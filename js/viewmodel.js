@@ -221,7 +221,7 @@ function holdCurve(t, rise, fallStart, fallEnd) {
 function sightPose({ rear, front }, distance) {
   const pitch = -Math.atan2(front.y - rear.y, rear.z - front.z);
   const p = rear.clone().applyAxisAngle(new THREE.Vector3(1, 0, 0), pitch);
-  return { x: -p.x, y: -p.y, z: -distance - p.z, pitch };
+  return { x: -p.x, y: -p.y, z: -distance - p.z, pitch, yaw: 0 };
 }
 
 // ---------- viewmodel controller ----------
@@ -365,12 +365,12 @@ export class ViewModel {
     this.dip = rl > 0 && gun.cfg.poseTiming ? holdCurve(rl, ...gun.cfg.poseTiming) : this.dip * Math.exp(-dt * 18);
     const dip = this.dip;
     const [rx, ry, rz, ra, rb, rc] = gun.cfg.reloadPose || [0, 0, 0, 0, 0, 0];   // offset and turn at the height of a reload
-    // aiming: the gun slides from the hip pose to where its sights sit on the line of sight, and steadies
-    const aim = gun.aimPose ? weapon.aimEase : 0;
+    // aiming: the gun steadies, and one with iron sights slides from the hip pose onto the line of sight
+    const aim = gun.cfg.aim ? weapon.aimEase : 0;
     const steady = aim ? THREE.MathUtils.lerp(1, gun.cfg.aim.steady, aim) : 1;
     const kick = aim ? this.kick * THREE.MathUtils.lerp(1, gun.cfg.aim.recoil, aim) : this.kick;
     const sx = this.sway.x * steady, sy = this.sway.y * steady;
-    const pose = gun.aimPose || { x: 0, y: 0, z: 0, pitch: 0 };
+    const pose = gun.aimPose || { x: px, y: py, z: pz, pitch: gun.cfg.pitch || 0, yaw: gun.cfg.yaw };   // no sights: stays at the hip
     const mix = (hip, aimed) => hip + (aimed - hip) * aim;
     this.root.position.set(
       mix(px, pose.x) + bx * steady - sx * 0.6 + dip * rx,
@@ -378,7 +378,7 @@ export class ViewModel {
       mix(pz, pose.z) + kick * 0.09 + dip * rz);
     this.root.rotation.set(
       mix(gun.cfg.pitch || 0, pose.pitch) + sy * 0.5 + kick * 0.35 - drop * 0.7 + dip * ra,
-      mix(gun.cfg.yaw, 0) + sx + dip * rb,
+      mix(gun.cfg.yaw, pose.yaw) + sx + dip * rb,
       -sx * 0.8 + dip * rc);
 
     // the barrels swing down on the hinge (they close a little before the gun comes back up)
